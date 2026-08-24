@@ -23,7 +23,7 @@ function WinningNumberPanel({
   return (
     <NeonPanel
       className={
-        "stat-panel" +
+        "stat-panel stat-panel--winning" +
         (showResult ? " stat-panel--result" : "") +
         (celebrating ? " stat-panel--celebrate" : "")
       }

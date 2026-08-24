@@ -14,7 +14,7 @@ function formatTime(totalSeconds: number): string {
 
 function TimerDisplay({ remainingSeconds }: TimerDisplayProps) {
   return (
-    <NeonPanel className="stat-panel">
+    <NeonPanel className="stat-panel stat-panel--timer">
       <span className="stat-panel__label">Time Remaining</span>
       <GlowText as="span" color="blue" className="stat-panel__value">
         {formatTime(remainingSeconds)}

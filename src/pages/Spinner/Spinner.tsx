@@ -9,6 +9,7 @@ import PlayerEntriesPanel from "./PlayerEntriesPanel";
 import TimerDisplay from "./TimerDisplay";
 import WinningNumberPanel from "./WinningNumberPanel";
 import HistoryPanel from "./HistoryPanel";
+import spinnerBackground from "../../assets/GMbackground.png";
 import { calculateSpinTargetRotation } from "./wheelGeometry";
 import { generateWinningNumber } from "./random";
 import { playSpinStartSound, playWinSound } from "./sound";
@@ -291,7 +292,7 @@ function Spinner() {
   const hasWinner = winners.length > 0;
 
   return (
-    <div className="spinner-page">
+    <div className="spinner-page" style={{ backgroundImage: `url(${spinnerBackground})` }}>
       {isCelebrating && hasWinner && <div className="spinner-flash" aria-hidden="true" />}
 
       <header className="spinner-page__header">
@@ -327,6 +328,8 @@ function Spinner() {
             <span className="spinner-spark spinner-spark--1" />
             <span className="spinner-spark spinner-spark--2" />
             <span className="spinner-spark spinner-spark--3" />
+            <span className="spinner-spark spinner-spark--4" />
+            <span className="spinner-spark spinner-spark--5" />
           </div>
 
           <SpinnerWheel

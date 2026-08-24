@@ -1,6 +1,8 @@
 import { SEGMENT_COUNT, SEGMENT_ANGLE, getSegmentMidAngle } from "./wheelGeometry";
 
-const SEGMENT_COLORS = ["blue", "purple", "pink", "orange", "gold"] as const;
+// Deliberately vivid/varied — a classic rainbow prize wheel, not a
+// monochrome gold treatment (segment order/geometry is unaffected).
+const SEGMENT_COLORS = ["red", "purple", "blue", "cyan", "green", "orange", "pink", "yellow"] as const;
 
 interface SpinnerWheelProps {
   rotation: number;
@@ -27,6 +29,11 @@ const SIZE = 400;
 const CENTER = SIZE / 2;
 const OUTER_RADIUS = 186;
 const NUMBER_RADIUS = 148;
+const RIM_LIGHT_COUNT = 10;
+
+const RIM_LIGHTS = Array.from({ length: RIM_LIGHT_COUNT }, (_, i) =>
+  polarToCartesian(CENTER, CENTER, OUTER_RADIUS + 6, i * (360 / RIM_LIGHT_COUNT)),
+);
 
 const SEGMENTS = Array.from({ length: SEGMENT_COUNT }, (_, i) => {
   const startAngle = i * SEGMENT_ANGLE;
@@ -79,20 +86,32 @@ function SpinnerWheel({
       >
         <defs>
           <linearGradient id="spinnerRimGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#00e5ff" />
-            <stop offset="25%" stopColor="#b829ff" />
-            <stop offset="50%" stopColor="#ff2d95" />
+            <stop offset="0%" stopColor="#fff7d1" />
+            <stop offset="25%" stopColor="#ffd700" />
+            <stop offset="50%" stopColor="#ffb300" />
             <stop offset="75%" stopColor="#ff8a00" />
-            <stop offset="100%" stopColor="#ffd700" />
+            <stop offset="100%" stopColor="#fff7d1" />
           </linearGradient>
-          <radialGradient id="spinnerHubGradient" cx="50%" cy="35%" r="65%">
-            <stop offset="0%" stopColor="#2a2a3d" />
-            <stop offset="100%" stopColor="#0a0a12" />
+          <radialGradient id="spinnerHubGradient" cx="50%" cy="32%" r="65%">
+            <stop offset="0%" stopColor="#fff7d1" />
+            <stop offset="45%" stopColor="#ffd700" />
+            <stop offset="100%" stopColor="#f5a400" />
+          </radialGradient>
+          <radialGradient id="spinnerBadgeGradient" cx="50%" cy="32%" r="70%">
+            <stop offset="0%" stopColor="#fff7d1" />
+            <stop offset="55%" stopColor="#ffd700" />
+            <stop offset="100%" stopColor="#f5a400" />
           </radialGradient>
         </defs>
 
         <circle cx={CENTER} cy={CENTER} r={OUTER_RADIUS + 6} className="spinner-wheel__rim" />
+        <circle cx={CENTER} cy={CENTER} r={OUTER_RADIUS + 1} className="spinner-wheel__inner-ring" />
         <circle cx={CENTER} cy={CENTER} r={OUTER_RADIUS} className="spinner-wheel__base" />
+        <g className="spinner-wheel__lights">
+          {RIM_LIGHTS.map((pos, i) => (
+            <circle key={i} cx={pos.x} cy={pos.y} r={4} className="spinner-wheel__light" />
+          ))}
+        </g>
 
         <g
           style={{
@@ -131,7 +150,10 @@ function SpinnerWheel({
           <circle cx={CENTER} cy={CENTER} r={44} className="spinner-wheel__hub" />
         </g>
 
-        <circle cx={CENTER} cy={CENTER} r={11} className="spinner-wheel__pin" />
+        <circle cx={CENTER} cy={CENTER} r={28} className="spinner-wheel__badge" />
+        <text x={CENTER} y={CENTER + 5} className="spinner-wheel__badge-label">
+          SPIN
+        </text>
       </svg>
     </div>
   );

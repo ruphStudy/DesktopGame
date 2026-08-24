@@ -1,13 +1,41 @@
 :root {
-  --bg-primary: #07070d;
-  --bg-panel: rgba(18, 18, 30, 0.72);
-  --neon-blue: #00e5ff;
-  --neon-purple: #b829ff;
-  --neon-pink: #ff2d95;
-  --neon-orange: #ff8a00;
-  --neon-gold: #ffd700;
-  --text-primary: #ffffff;
-  --text-muted: #9a9ab0;
+  /* Bright golden arcade/casino palette. Surfaces are gold/cream by default;
+     dark tones are reserved for small contrast accents only. */
+  --gold-bright: #ffd700;
+  --gold-light: #ffe76a;
+  --gold-main: #ffc400;
+  --gold-deep: #f5a400;
+  --yellow-bright: #fff04a;
+  --orange: #ff8a00;
+  --red-accent: #e53920;
+  --cream: #fff7d1;
+  --dark-contrast: #321a00;
+
+  --bg-primary: linear-gradient(135deg, #ffd700 0%, #ffc400 45%, #f5a400 100%);
+  --bg-panel: linear-gradient(160deg, rgba(255, 247, 209, 0.94), rgba(255, 214, 120, 0.88));
+  --bg-panel-dark: rgba(50, 26, 0, 0.85);
+
+  /* Legacy names still referenced throughout this file, aliased to the
+     bright palette above so every rule that already uses them retints
+     without needing to be rewritten individually. */
+  --gold-1: var(--gold-bright);
+  --gold-2: var(--gold-main);
+  --gold-3: var(--gold-deep);
+  --amber-1: var(--gold-light);
+  --amber-2: var(--orange);
+  --orange-accent: var(--orange);
+
+  --border-gold: rgba(160, 90, 0, 0.55);
+  --glow-gold: rgba(255, 180, 0, 0.45);
+
+  --text-primary: #3a2000;
+  --text-muted: #8a5200;
+
+  --neon-blue: var(--gold-bright);
+  --neon-purple: var(--orange);
+  --neon-pink: var(--red-accent);
+  --neon-orange: var(--orange);
+  --neon-gold: var(--gold-deep);
 }
 
 * {
@@ -34,15 +62,15 @@ body {
   overflow: hidden;
 }
 
-/* Shared arcade background: static radial glow + one cheap opacity pulse. */
+/* Shared arcade background: bright radial light rays + one cheap opacity pulse. */
 body::before {
   content: "";
   position: fixed;
   inset: 0;
   background:
-    radial-gradient(circle at 15% 20%, rgba(0, 229, 255, 0.14), transparent 42%),
-    radial-gradient(circle at 85% 15%, rgba(184, 41, 255, 0.12), transparent 45%),
-    radial-gradient(circle at 50% 95%, rgba(255, 45, 149, 0.1), transparent 50%);
+    radial-gradient(circle at 50% 18%, rgba(255, 247, 209, 0.6), transparent 40%),
+    radial-gradient(circle at 12% 85%, rgba(255, 138, 0, 0.22), transparent 50%),
+    radial-gradient(circle at 90% 88%, rgba(229, 57, 32, 0.16), transparent 48%);
   pointer-events: none;
   z-index: 0;
   animation: arcade-glow-pulse 10s ease-in-out infinite;
@@ -88,17 +116,21 @@ body::before {
 .input {
   padding: 10px 14px;
   font-size: 14px;
-  background-color: rgba(0, 0, 0, 0.35);
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  background-color: rgba(50, 26, 0, 0.55);
+  border: 1px solid var(--border-gold);
   border-radius: 4px;
-  color: var(--text-primary);
+  color: var(--cream);
   width: 240px;
+}
+
+.input::placeholder {
+  color: rgba(255, 247, 209, 0.55);
 }
 
 .input:focus {
   outline: none;
-  border-color: var(--neon-purple);
-  box-shadow: 0 0 8px var(--neon-purple);
+  border-color: var(--gold-bright);
+  box-shadow: 0 0 8px var(--glow-gold);
 }
 
 .login-panel {
@@ -109,39 +141,48 @@ body::before {
   width: 380px;
 }
 
-/* GlowText */
+/* GlowText: metallic gold "game logo" text used for every page heading. */
 .glow-text {
-  color: var(--text-primary);
+  background: linear-gradient(
+    120deg,
+    var(--gold-main) 15%,
+    var(--gold-bright) 35%,
+    var(--gold-light) 48%,
+    var(--gold-main) 62%,
+    var(--gold-deep) 100%
+  );
+  background-size: 220% auto;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  -webkit-text-stroke: 1px var(--dark-contrast);
+  text-shadow:
+    0 2px 0 var(--dark-contrast),
+    0 4px 6px rgba(50, 26, 0, 0.5);
+  animation: glow-text-shine 6s linear infinite;
 }
 
-.glow-text--blue {
-  text-shadow:
-    0 0 8px var(--neon-blue),
-    0 0 18px var(--neon-blue);
+@keyframes glow-text-shine {
+  0% {
+    background-position: 0% center;
+  }
+  100% {
+    background-position: 220% center;
+  }
 }
 
-.glow-text--purple {
-  text-shadow:
-    0 0 8px var(--neon-purple),
-    0 0 18px var(--neon-purple);
+.glow-text--blue,
+.glow-text--gold {
+  filter: drop-shadow(0 0 10px var(--glow-gold));
+}
+
+.glow-text--purple,
+.glow-text--orange {
+  filter: drop-shadow(0 0 10px rgba(255, 138, 0, 0.4));
 }
 
 .glow-text--pink {
-  text-shadow:
-    0 0 8px var(--neon-pink),
-    0 0 18px var(--neon-pink);
-}
-
-.glow-text--orange {
-  text-shadow:
-    0 0 8px var(--neon-orange),
-    0 0 18px var(--neon-orange);
-}
-
-.glow-text--gold {
-  text-shadow:
-    0 0 8px var(--neon-gold),
-    0 0 18px var(--neon-gold);
+  filter: drop-shadow(0 0 10px rgba(229, 57, 32, 0.45));
 }
 
 /* NeonButton */
@@ -153,12 +194,15 @@ body::before {
   letter-spacing: 1px;
   text-transform: uppercase;
   font-family: inherit;
-  background: rgba(14, 14, 24, 0.75);
+  background: linear-gradient(180deg, var(--gold-light) 0%, var(--gold-main) 55%, var(--gold-deep) 100%);
   border: 1.5px solid var(--glow);
   border-radius: 6px;
   color: var(--text-primary);
   cursor: pointer;
-  box-shadow: 0 0 8px var(--glow);
+  box-shadow:
+    0 2px 6px rgba(90, 50, 0, 0.35),
+    0 0 8px var(--glow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
   transition:
     box-shadow 0.2s ease,
     transform 0.15s ease,
@@ -204,12 +248,15 @@ body::before {
 /* NeonPanel */
 .neon-panel {
   background: var(--bg-panel);
-  border: 1px solid rgba(0, 229, 255, 0.35);
+  border: 1.5px solid var(--border-gold);
   border-radius: 12px;
   padding: 32px;
+  color: var(--text-primary);
   box-shadow:
-    0 0 20px rgba(0, 229, 255, 0.12),
-    inset 0 0 30px rgba(0, 0, 0, 0.4);
+    0 4px 16px rgba(90, 50, 0, 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    inset 0 -18px 26px rgba(255, 138, 0, 0.08);
+  animation: shimmer-breathe 6s ease-in-out infinite;
 }
 
 /* GameCard */
@@ -225,12 +272,15 @@ body::before {
   width: 100%;
   height: 100%;
   padding: 24px;
-  background: linear-gradient(160deg, rgba(28, 28, 42, 0.85), rgba(10, 10, 16, 0.85));
-  border: 1.5px solid var(--glow);
+  background: linear-gradient(160deg, rgba(255, 247, 209, 0.95), rgba(255, 200, 90, 0.88));
+  border: 2px solid var(--glow);
   border-radius: 14px;
   color: var(--text-primary);
   cursor: pointer;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
+  box-shadow:
+    0 4px 10px rgba(90, 50, 0, 0.3),
+    0 0 14px rgba(255, 190, 40, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4);
   transition:
     transform 0.18s ease,
     box-shadow 0.2s ease;
@@ -270,10 +320,16 @@ body::before {
 }
 
 .game-card:hover:not(:disabled) {
-  transform: translateY(-4px) scale(1.03);
+  transform: translateY(-5px) scale(1.035);
   box-shadow:
-    0 0 18px var(--glow),
-    0 8px 20px rgba(0, 0, 0, 0.5);
+    0 0 26px var(--glow),
+    0 0 46px rgba(255, 190, 40, 0.25),
+    0 10px 24px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 226, 150, 0.25);
+}
+
+.game-card:hover:not(:disabled) .game-card__icon {
+  transform: scale(1.08);
 }
 
 .game-card:disabled {
@@ -290,6 +346,8 @@ body::before {
   display: flex;
   align-items: center;
   justify-content: center;
+  filter: drop-shadow(0 1px 2px rgba(50, 26, 0, 0.45));
+  transition: transform 0.2s ease;
 }
 
 .game-card__icon svg {
@@ -380,6 +438,18 @@ body::before {
   overflow: hidden;
 }
 
+.home::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(255, 247, 209, 0.5), transparent 55%),
+    radial-gradient(circle at 100% 100%, rgba(255, 122, 26, 0.16), transparent 50%);
+  animation: arcade-glow-pulse 8s ease-in-out infinite;
+}
+
 .home__decor {
   position: absolute;
   inset: 0;
@@ -415,9 +485,35 @@ body::before {
 }
 
 .home__title {
-  font-size: 38px;
+  font-size: 40px;
   font-weight: 800;
   letter-spacing: 5px;
+  background: linear-gradient(
+    120deg,
+    #ffc400 15%,
+    #ffd700 35%,
+    #ffe76a 48%,
+    #ffc400 62%,
+    #f5a400 100%
+  );
+  background-size: 220% auto;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  -webkit-text-stroke: 1px #321a00;
+  text-shadow:
+    0 2px 0 #321a00,
+    0 4px 6px rgba(50, 26, 0, 0.5);
+  animation: home-title-shine 5s linear infinite;
+}
+
+@keyframes home-title-shine {
+  0% {
+    background-position: 0% center;
+  }
+  100% {
+    background-position: 220% center;
+  }
 }
 
 .home__subtitle {
@@ -459,6 +555,19 @@ body::before {
   flex-direction: column;
   padding: 20px 40px;
   gap: 16px;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+/* Light readability overlay; kept subtle so the background image stays visible. */
+.spinner-page::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: rgba(50, 26, 0, 0.22);
 }
 
 .spinner-page__header {
@@ -474,11 +583,61 @@ body::before {
   gap: 10px;
 }
 
+/* Shared subtle "breathing" pulse reused across many elements below, each
+   with its own duration/delay so nothing blinks in unison. */
+@keyframes shimmer-breathe {
+  0%,
+  100% {
+    filter: brightness(1);
+  }
+  50% {
+    filter: brightness(1.2);
+  }
+}
+
+@keyframes title-twinkle {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
 .spinner-page__title {
+  position: relative;
   font-size: 28px;
   font-weight: 800;
   letter-spacing: 4px;
   text-transform: uppercase;
+}
+
+.spinner-page__title::before,
+.spinner-page__title::after {
+  content: "✦";
+  position: absolute;
+  color: var(--cream);
+  text-shadow: 0 0 6px var(--gold-bright);
+  pointer-events: none;
+  animation: title-twinkle 2.8s ease-in-out infinite;
+}
+
+.spinner-page__title::before {
+  top: -8px;
+  right: -16px;
+  font-size: 13px;
+  animation-delay: 0.4s;
+}
+
+.spinner-page__title::after {
+  bottom: -6px;
+  right: -6px;
+  font-size: 9px;
+  animation-duration: 3.6s;
+  animation-delay: 1.5s;
 }
 
 .spinner-page__body {
@@ -562,6 +721,28 @@ body::before {
   animation-delay: 2s;
 }
 
+.spinner-spark--4 {
+  top: 46%;
+  left: 8%;
+  width: 4px;
+  height: 4px;
+  background: var(--cream);
+  box-shadow: 0 0 6px var(--cream);
+  animation-duration: 3.8s;
+  animation-delay: 0.6s;
+}
+
+.spinner-spark--5 {
+  bottom: 30%;
+  right: 10%;
+  width: 6px;
+  height: 6px;
+  background: var(--gold-bright);
+  box-shadow: 0 0 9px var(--gold-bright);
+  animation-duration: 4.4s;
+  animation-delay: 1.7s;
+}
+
 @keyframes spark-twinkle {
   0%,
   100% {
@@ -586,10 +767,10 @@ body::before {
   position: absolute;
   inset: -6%;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(0, 229, 255, 0.16), transparent 70%);
+  background: radial-gradient(circle, rgba(255, 190, 40, 0.18), transparent 70%);
   box-shadow:
-    0 0 50px 10px rgba(0, 229, 255, 0.15),
-    0 0 90px 20px rgba(184, 41, 255, 0.1);
+    0 0 50px 10px rgba(255, 190, 40, 0.16),
+    0 0 90px 20px rgba(255, 122, 26, 0.11);
   animation: arcade-glow-pulse 6s ease-in-out infinite;
   z-index: 0;
 }
@@ -597,15 +778,20 @@ body::before {
 .spinner-wheel-wrap--spinning::before {
   animation: arcade-glow-pulse 1.1s ease-in-out infinite;
   box-shadow:
-    0 0 70px 16px rgba(0, 229, 255, 0.28),
-    0 0 120px 30px rgba(184, 41, 255, 0.18);
+    0 0 70px 16px rgba(255, 190, 40, 0.3),
+    0 0 120px 30px rgba(255, 122, 26, 0.2);
+}
+
+/* Rim glow strengthens and pulses faster while the wheel is spinning. */
+.spinner-wheel-wrap--spinning .spinner-wheel__rim {
+  animation: shimmer-breathe 0.9s ease-in-out infinite;
 }
 
 .spinner-wheel-wrap--celebrating::before {
   animation: arcade-glow-pulse 0.5s ease-in-out infinite;
   box-shadow:
-    0 0 90px 22px rgba(255, 215, 0, 0.32),
-    0 0 140px 34px rgba(0, 229, 255, 0.16);
+    0 0 90px 22px rgba(255, 215, 0, 0.35),
+    0 0 140px 34px rgba(255, 122, 26, 0.18);
 }
 
 /* Short-lived radial spark burst; only rendered while celebrating. */
@@ -650,10 +836,11 @@ body::before {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 4px;
-  height: 14px;
-  margin: -7px 0 0 -2px;
-  background: var(--neon-gold);
+  width: 5px;
+  height: 16px;
+  margin: -8px 0 0 -2.5px;
+  background: var(--gold-1);
+  box-shadow: 0 0 6px rgba(255, 190, 40, 0.7);
   border-radius: 2px;
   animation: spinner-spark-burst 1.1s ease-out forwards;
 }
@@ -695,11 +882,42 @@ body::before {
   transform: translateX(-50%);
   width: 0;
   height: 0;
-  border-left: 15px solid transparent;
-  border-right: 15px solid transparent;
-  border-top: 24px solid var(--neon-gold);
-  filter: drop-shadow(0 0 6px var(--neon-gold));
+  border-left: 16px solid transparent;
+  border-right: 16px solid transparent;
+  border-top: 27px solid var(--gold-2);
+  filter:
+    drop-shadow(0 0 8px var(--gold-1))
+    drop-shadow(0 2px 3px rgba(0, 0, 0, 0.55));
   z-index: 2;
+  animation: spinner-pointer-idle 2.4s ease-in-out infinite;
+}
+
+@keyframes spinner-pointer-idle {
+  0%,
+  100% {
+    filter:
+      drop-shadow(0 0 8px var(--gold-1))
+      drop-shadow(0 2px 3px rgba(0, 0, 0, 0.55));
+    transform: translateX(-50%) scale(1);
+  }
+  50% {
+    filter:
+      drop-shadow(0 0 13px var(--gold-1))
+      drop-shadow(0 2px 3px rgba(0, 0, 0, 0.55));
+    transform: translateX(-50%) scale(1.05);
+  }
+}
+
+.spinner-wheel-pointer::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  left: -9px;
+  width: 0;
+  height: 0;
+  border-left: 9px solid transparent;
+  border-right: 9px solid transparent;
+  border-top: 15px solid rgba(255, 246, 214, 0.8);
 }
 
 .spinner-wheel-pointer--active {
@@ -709,11 +927,15 @@ body::before {
 @keyframes spinner-pointer-pulse {
   0%,
   100% {
-    filter: drop-shadow(0 0 6px var(--neon-gold));
+    filter:
+      drop-shadow(0 0 8px var(--gold-1))
+      drop-shadow(0 2px 3px rgba(0, 0, 0, 0.55));
     transform: translateX(-50%) scale(1);
   }
   50% {
-    filter: drop-shadow(0 0 16px var(--neon-gold));
+    filter:
+      drop-shadow(0 0 18px var(--gold-1))
+      drop-shadow(0 2px 3px rgba(0, 0, 0, 0.55));
     transform: translateX(-50%) scale(1.18);
   }
 }
@@ -729,50 +951,80 @@ body::before {
 .spinner-wheel__rim {
   fill: none;
   stroke: url(#spinnerRimGradient);
-  stroke-width: 10;
+  stroke-width: 11;
+  animation: shimmer-breathe 3.6s ease-in-out infinite;
 }
 
-.spinner-wheel__base {
-  fill: #0d0d18;
-}
-
-.spinner-wheel__segment {
+.spinner-wheel__inner-ring {
+  fill: none;
+  stroke: rgba(255, 246, 214, 0.55);
   stroke-width: 1.5;
 }
 
-.spinner-wheel__segment--blue {
-  fill: var(--neon-blue);
-  fill-opacity: 0.24;
-  stroke: var(--neon-blue);
+.spinner-wheel__lights {
+  animation: arcade-glow-pulse 3s ease-in-out infinite;
+}
+
+.spinner-wheel__light {
+  fill: #fff6d0;
+  filter: drop-shadow(0 0 3px rgba(255, 230, 150, 0.9));
+}
+
+.spinner-wheel__base {
+  fill: #3a2000;
+}
+
+.spinner-wheel__segment {
+  stroke-width: 2;
+  fill-opacity: 0.92;
+}
+
+/* Vivid, distinct rainbow segment colors — a classic prize wheel, not a
+   monochrome gold treatment. */
+.spinner-wheel__segment--red {
+  fill: #e53920;
+  stroke: #8a1f10;
 }
 
 .spinner-wheel__segment--purple {
-  fill: var(--neon-purple);
-  fill-opacity: 0.24;
-  stroke: var(--neon-purple);
+  fill: #9c3fd4;
+  stroke: #5a1f80;
 }
 
-.spinner-wheel__segment--pink {
-  fill: var(--neon-pink);
-  fill-opacity: 0.24;
-  stroke: var(--neon-pink);
+.spinner-wheel__segment--blue {
+  fill: #2f6fed;
+  stroke: #173f8a;
+}
+
+.spinner-wheel__segment--cyan {
+  fill: #1fc8d8;
+  stroke: #0d6f78;
+}
+
+.spinner-wheel__segment--green {
+  fill: #2fbf5a;
+  stroke: #166b30;
 }
 
 .spinner-wheel__segment--orange {
-  fill: var(--neon-orange);
-  fill-opacity: 0.24;
-  stroke: var(--neon-orange);
+  fill: #ff8a00;
+  stroke: #a85400;
 }
 
-.spinner-wheel__segment--gold {
-  fill: var(--neon-gold);
-  fill-opacity: 0.24;
-  stroke: var(--neon-gold);
+.spinner-wheel__segment--pink {
+  fill: #ff5fa8;
+  stroke: #a02060;
+}
+
+.spinner-wheel__segment--yellow {
+  fill: #fff04a;
+  stroke: #b89a00;
 }
 
 .spinner-wheel__segment--winner {
-  fill-opacity: 0.6;
-  stroke-width: 3;
+  fill-opacity: 1;
+  stroke: var(--gold-bright);
+  stroke-width: 4;
 }
 
 .spinner-wheel__segment--celebrate {
@@ -782,35 +1034,58 @@ body::before {
 @keyframes spinner-segment-pulse {
   0%,
   100% {
-    fill-opacity: 0.6;
+    fill-opacity: 0.8;
   }
   50% {
-    fill-opacity: 0.95;
+    fill-opacity: 1;
   }
 }
 
 .spinner-wheel__label {
-  font-size: 26px;
+  font-size: 27px;
   font-weight: 800;
   font-family: inherit;
-  fill: var(--text-primary);
+  fill: var(--cream);
   text-anchor: middle;
   dominant-baseline: middle;
   paint-order: stroke;
-  stroke: rgba(0, 0, 0, 0.65);
-  stroke-width: 3px;
+  stroke: rgba(40, 15, 0, 0.7);
+  stroke-width: 3.5px;
 }
 
 .spinner-wheel__hub {
   fill: url(#spinnerHubGradient);
-  stroke: var(--neon-gold);
+  stroke: var(--gold-1);
   stroke-width: 2;
 }
 
-.spinner-wheel__pin {
-  fill: var(--neon-gold);
-  stroke: #000000;
-  stroke-width: 1;
+/* Fixed (non-rotating) premium center badge. */
+.spinner-wheel__badge {
+  fill: url(#spinnerBadgeGradient);
+  stroke: #fff6d0;
+  stroke-width: 2;
+  filter: drop-shadow(0 0 8px rgba(255, 190, 40, 0.55));
+  animation: spinner-badge-glow 4.2s ease-in-out infinite;
+}
+
+@keyframes spinner-badge-glow {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 8px rgba(255, 190, 40, 0.55));
+  }
+  50% {
+    filter: drop-shadow(0 0 15px rgba(255, 190, 40, 0.85));
+  }
+}
+
+.spinner-wheel__badge-label {
+  font-size: 13px;
+  font-weight: 800;
+  font-family: inherit;
+  letter-spacing: 1px;
+  fill: #3a1f00;
+  text-anchor: middle;
+  dominant-baseline: middle;
 }
 
 /* Player Entries panel */
@@ -852,7 +1127,7 @@ body::before {
   font-weight: 700;
   letter-spacing: 0.5px;
   text-transform: uppercase;
-  color: var(--neon-blue);
+  color: var(--red-accent);
 }
 
 .round-summary__breakdown {
@@ -865,8 +1140,8 @@ body::before {
   font-size: 11px;
   padding: 2px 8px;
   border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-gold);
+  background: rgba(255, 255, 255, 0.35);
   color: var(--text-muted);
 }
 
@@ -883,8 +1158,8 @@ body::before {
   font-weight: 700;
   letter-spacing: 1.5px;
   text-transform: uppercase;
-  color: var(--neon-blue);
-  border-bottom: 1px solid rgba(0, 229, 255, 0.3);
+  color: var(--red-accent);
+  border-bottom: 1px solid var(--border-gold);
   padding-bottom: 6px;
   margin-bottom: 2px;
 }
@@ -920,8 +1195,8 @@ body::before {
   align-items: center;
   justify-content: center;
   border-radius: 4px;
-  border: 1px solid rgba(255, 45, 149, 0.4);
-  background: rgba(255, 45, 149, 0.08);
+  border: 1px solid rgba(255, 59, 48, 0.4);
+  background: rgba(255, 59, 48, 0.08);
   color: var(--neon-pink);
   font-size: 11px;
   line-height: 1;
@@ -983,6 +1258,11 @@ body::before {
   margin-top: 2px;
 }
 
+.entry-controls__add-btn:not(:disabled) {
+  animation: shimmer-breathe 4.4s ease-in-out infinite;
+  animation-delay: 0.6s;
+}
+
 /* Number selector (0-9) */
 .number-selector {
   display: grid;
@@ -994,9 +1274,9 @@ body::before {
   width: 36px;
   height: 36px;
   border-radius: 6px;
-  border: 1.5px solid rgba(0, 229, 255, 0.4);
-  background: rgba(0, 0, 0, 0.3);
-  color: var(--text-primary);
+  border: 1.5px solid var(--border-gold);
+  background: rgba(50, 26, 0, 0.55);
+  color: var(--cream);
   font-family: inherit;
   font-weight: 700;
   font-size: 14px;
@@ -1008,15 +1288,27 @@ body::before {
 }
 
 .number-selector__btn:hover {
-  border-color: var(--neon-blue);
-  box-shadow: 0 0 8px var(--neon-blue);
+  border-color: var(--gold-bright);
+  box-shadow: 0 0 8px var(--glow-gold);
   transform: translateY(-1px);
 }
 
 .number-selector__btn--active {
-  border-color: var(--neon-gold);
-  background: rgba(255, 215, 0, 0.18);
-  box-shadow: 0 0 10px var(--neon-gold);
+  border-color: var(--red-accent);
+  background: linear-gradient(180deg, var(--gold-light), var(--gold-main));
+  color: var(--text-primary);
+  box-shadow: 0 0 10px var(--glow-gold);
+  animation: number-btn-active-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes number-btn-active-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 10px var(--glow-gold);
+  }
+  50% {
+    box-shadow: 0 0 16px var(--glow-gold);
+  }
 }
 
 /* Timer / Winning Number stat panels */
@@ -1049,11 +1341,23 @@ body::before {
   letter-spacing: 2px;
 }
 
+.stat-panel--timer {
+  animation: shimmer-breathe 5s ease-in-out infinite;
+  animation-delay: 1.2s;
+}
+
+.stat-panel--winning {
+  animation: shimmer-breathe 4.8s ease-in-out infinite;
+  animation-delay: 2s;
+}
+
 .stat-panel--result {
-  border-color: var(--neon-gold);
+  border-color: var(--gold-bright);
+  background: linear-gradient(160deg, var(--gold-light) 0%, var(--orange) 100%);
   box-shadow:
-    0 0 26px rgba(255, 215, 0, 0.32),
-    inset 0 0 30px rgba(0, 0, 0, 0.4);
+    0 0 34px rgba(255, 196, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    inset 0 0 24px rgba(180, 60, 0, 0.15);
 }
 
 .stat-panel--celebrate {
@@ -1064,13 +1368,13 @@ body::before {
   0%,
   100% {
     box-shadow:
-      0 0 26px rgba(255, 215, 0, 0.32),
-      inset 0 0 30px rgba(0, 0, 0, 0.4);
+      0 0 26px rgba(255, 215, 0, 0.4),
+      inset 0 1px 0 rgba(255, 255, 255, 0.5);
   }
   50% {
     box-shadow:
-      0 0 46px rgba(255, 215, 0, 0.55),
-      inset 0 0 30px rgba(0, 0, 0, 0.4);
+      0 0 50px rgba(229, 57, 32, 0.5),
+      inset 0 1px 0 rgba(255, 255, 255, 0.5);
   }
 }
 
@@ -1135,23 +1439,88 @@ body::before {
   letter-spacing: 1px;
   text-transform: uppercase;
   font-family: inherit;
-  background: transparent;
-  border: 1px solid var(--neon-gold);
+  background: rgba(255, 255, 255, 0.5);
+  border: 1px solid var(--dark-contrast);
   border-radius: 4px;
-  color: var(--neon-gold);
+  color: var(--dark-contrast);
   cursor: pointer;
   transition: box-shadow 0.15s ease;
 }
 
 .stat-panel__new-round-btn:hover {
-  box-shadow: 0 0 8px var(--neon-gold);
+  box-shadow: 0 0 8px var(--glow-gold);
 }
 
-/* Spin Now button */
+/* Spin Now button: the primary jackpot-style CTA — bright red/orange
+   center, thick gold border, yellow outer glow, white/gold highlight. */
 .spin-now-btn {
+  position: relative;
+  overflow: hidden;
   padding: 16px;
-  font-size: 18px;
+  font-size: 19px;
   letter-spacing: 3px;
+  background: linear-gradient(180deg, var(--orange) 0%, var(--red-accent) 100%);
+  border: 3px solid var(--gold-bright);
+  color: var(--cream);
+  box-shadow:
+    0 0 0 3px rgba(255, 215, 0, 0.3),
+    0 0 26px rgba(255, 196, 0, 0.55),
+    0 8px 18px rgba(120, 30, 0, 0.4),
+    inset 0 2px 0 rgba(255, 255, 255, 0.45);
+}
+
+/* Strongest ambient effect on the page: continuous glow pulse + shine sweep. */
+.spin-now-btn:not(:disabled) {
+  animation: spin-btn-glow-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes spin-btn-glow-pulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 3px rgba(255, 215, 0, 0.3),
+      0 0 26px rgba(255, 196, 0, 0.55),
+      0 8px 18px rgba(120, 30, 0, 0.4),
+      inset 0 2px 0 rgba(255, 255, 255, 0.45);
+  }
+  50% {
+    box-shadow:
+      0 0 0 4px rgba(255, 215, 0, 0.5),
+      0 0 44px rgba(255, 196, 0, 0.85),
+      0 8px 18px rgba(120, 30, 0, 0.4),
+      inset 0 2px 0 rgba(255, 255, 255, 0.65);
+  }
+}
+
+.spin-now-btn::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 30%;
+  height: 100%;
+  background: linear-gradient(120deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+  transform: translateX(-250%) skewX(-20deg);
+  pointer-events: none;
+}
+
+.spin-now-btn:not(:disabled)::before {
+  animation: spin-btn-shine-sweep 2.6s ease-in-out infinite;
+}
+
+@keyframes spin-btn-shine-sweep {
+  0%,
+  10% {
+    transform: translateX(-250%) skewX(-20deg);
+  }
+  55%,
+  100% {
+    transform: translateX(400%) skewX(-20deg);
+  }
+}
+
+.spin-now-btn:hover:not(:disabled) {
+  filter: brightness(1.15);
 }
 
 .spin-error {
@@ -1240,8 +1609,8 @@ body::before {
   font-weight: 700;
   letter-spacing: 1px;
   text-transform: uppercase;
-  color: var(--neon-blue);
-  border-bottom: 1px solid rgba(0, 229, 255, 0.3);
+  color: var(--red-accent);
+  border-bottom: 1px solid var(--border-gold);
 }
 
 .history-panel__body {

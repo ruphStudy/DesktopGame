@@ -16,11 +16,14 @@ function Home() {
     <div className="home">
       <div className="home__decor" aria-hidden="true">
         <svg className="home__decor-line home__decor-line--top" viewBox="0 0 200 60" fill="none">
-          <path d="M0 40 L40 40 L55 10 L70 40 L200 40" stroke="var(--neon-blue)" strokeWidth="2" />
+          <path d="M0 40 L40 40 L55 10 L70 40 L200 40" stroke="var(--gold-1)" strokeWidth="2" />
         </svg>
         <svg className="home__decor-line home__decor-line--bottom" viewBox="0 0 200 60" fill="none">
-          <path d="M0 20 L130 20 L145 50 L160 20 L200 20" stroke="var(--neon-pink)" strokeWidth="2" />
+          <path d="M0 20 L130 20 L145 50 L160 20 L200 20" stroke="var(--orange-accent)" strokeWidth="2" />
         </svg>
+        <span className="spinner-spark spinner-spark--1" />
+        <span className="spinner-spark spinner-spark--2" />
+        <span className="spinner-spark spinner-spark--3" />
       </div>
 
       <header className="home__header">

@@ -4,8 +4,8 @@ import horseRunningGif from "../../assets/horse_1_running.gif";
 import { HORSES } from "./types";
 
 // Must match `.race-horse-mover` width in global.css for each mode.
-const HORSE_WIDTH_PX = 64;
-const HORSE_WIDTH_PX_FULLSCREEN = 96;
+const HORSE_WIDTH_PX = 80;
+const HORSE_WIDTH_PX_FULLSCREEN = 110;
 
 interface RaceTrackProps {
   /** Progress percent (0-100) per horse, index 0 -> horse 1. */
@@ -42,6 +42,7 @@ function RaceTrack({ positions, transitionMs, winningHorse, celebrating, fullscr
 
   return (
     <NeonPanel className={"race-track" + (fullscreen ? " race-track--fullscreen" : "")}>
+      <div className="race-track__scroll">
       <div className="race-track__lanes">
         {HORSES.map((horse, index) => {
           const percent = positions[index] ?? 0;
@@ -60,6 +61,9 @@ function RaceTrack({ positions, transitionMs, winningHorse, celebrating, fullscr
                   }}
                 >
                   <div className="race-horse">
+                    <span className="race-horse__tag" aria-hidden="true">
+                      {horse}
+                    </span>
                     <span className="race-horse__shadow" aria-hidden="true" />
                     <img className="race-horse__img" src={horseRunningGif} alt="" draggable={false} />
                   </div>
@@ -87,6 +91,7 @@ function RaceTrack({ positions, transitionMs, winningHorse, celebrating, fullscr
         <div className={"race-track__finish-line" + (celebrating ? " race-track__finish-line--flash" : "")} aria-hidden="true">
           <span>FINISH</span>
         </div>
+      </div>
       </div>
     </NeonPanel>
   );

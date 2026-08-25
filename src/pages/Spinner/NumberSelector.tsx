@@ -7,7 +7,7 @@ interface NumberSelectorProps {
 function NumberSelector({ selected, onSelect, disabled = false }: NumberSelectorProps) {
   return (
     <div className="number-selector">
-      {Array.from({ length: 10 }, (_, n) => n).map((n) => (
+      {Array.from({ length: 10 }, (_, n) => n + 1).map((n) => (
         <button
           key={n}
           type="button"

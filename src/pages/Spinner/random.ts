@@ -1,7 +1,7 @@
 import { SEGMENT_COUNT } from "./wheelGeometry";
 
 /**
- * Generates a fair random winning number in [0, SEGMENT_COUNT).
+ * Generates a fair random winning number in [1, SEGMENT_COUNT].
  * Uses the Web Crypto API (always available in the Chromium renderer,
  * independent of Electron's nodeIntegration/contextIsolation settings) with
  * rejection sampling to avoid modulo bias. Falls back to Math.random only if
@@ -19,8 +19,8 @@ export function generateWinningNumber(): number {
       value = buffer[0];
     } while (value >= rejectionLimit);
 
-    return value % SEGMENT_COUNT;
+    return (value % SEGMENT_COUNT) + 1;
   }
 
-  return Math.floor(Math.random() * SEGMENT_COUNT);
+  return Math.floor(Math.random() * SEGMENT_COUNT) + 1;
 }

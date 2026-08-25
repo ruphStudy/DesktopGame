@@ -54,3 +54,15 @@ export function playRaceFinishSound(hasWinner: boolean): void {
     playTone(196, 260, "sine", 0.05);
   }
 }
+
+/** Short synthesized "applause/cheer" burst — a scatter of quick, randomly
+ * pitched clicks — played once alongside the finish fanfare when a player
+ * actually wins. */
+export function playWinnerCheerSound(): void {
+  const clapCount = 14;
+  for (let i = 0; i < clapCount; i++) {
+    const delay = Math.floor(Math.random() * 550);
+    const frequency = 700 + Math.random() * 1400;
+    window.setTimeout(() => playTone(frequency, 18 + Math.random() * 12, "square", 0.035), delay);
+  }
+}

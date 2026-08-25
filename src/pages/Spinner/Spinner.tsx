@@ -31,6 +31,29 @@ const SPINNER_CONFIG_PREFIX = "spinner";
 const DEFAULT_POINTS = "10";
 const MIN_SPIN_DURATION_MS = 6500;
 const MAX_SPIN_DURATION_MS = 7500;
+const BIG_WINNER_DURATION_MS = 2600;
+
+// Fixed set of full-screen twinkle positions (percent of viewport) so the
+// whole page feels alive with shimmer, not just the area around the wheel.
+// Plain white (set in CSS) reads clearly against the golden background.
+const SCREEN_SPARKLES = [
+  { x: 6, y: 12, size: 16, delay: "0s", duration: "3.2s" },
+  { x: 18, y: 78, size: 12, delay: "0.6s", duration: "3.8s" },
+  { x: 32, y: 30, size: 10, delay: "1.4s", duration: "2.8s" },
+  { x: 47, y: 8, size: 14, delay: "2.1s", duration: "3.5s" },
+  { x: 62, y: 22, size: 11, delay: "0.3s", duration: "4s" },
+  { x: 8, y: 55, size: 13, delay: "1.8s", duration: "3.1s" },
+  { x: 90, y: 15, size: 18, delay: "0.9s", duration: "3.6s" },
+  { x: 82, y: 45, size: 10, delay: "2.6s", duration: "2.9s" },
+  { x: 95, y: 70, size: 15, delay: "1.2s", duration: "3.9s" },
+  { x: 70, y: 88, size: 12, delay: "0.2s", duration: "3.3s" },
+  { x: 40, y: 92, size: 17, delay: "1.6s", duration: "4.2s" },
+  { x: 25, y: 6, size: 9, delay: "2.9s", duration: "2.7s" },
+  { x: 55, y: 60, size: 10, delay: "3.3s", duration: "3.4s" },
+  { x: 12, y: 35, size: 14, delay: "3.7s", duration: "3.7s" },
+  { x: 78, y: 5, size: 11, delay: "1s", duration: "3s" },
+  { x: 88, y: 92, size: 13, delay: "2.3s", duration: "3.6s" },
+] as const;
 
 interface FormErrors {
   number?: string;
@@ -54,6 +77,7 @@ function Spinner() {
   const [winningNumber, setWinningNumber] = useState<number | null>(null);
   const [winners, setWinners] = useState<WinnerResult[]>([]);
   const [isCelebrating, setIsCelebrating] = useState(false);
+  const [showBigWinner, setShowBigWinner] = useState(false);
   const [spinError, setSpinError] = useState<string | null>(null);
   const [remainingSeconds, setRemainingSeconds] = useState(DEFAULT_ROUND_SECONDS);
 
@@ -68,6 +92,7 @@ function Spinner() {
   const pendingWinnerRef = useRef<number | null>(null);
   const fallbackTimeoutRef = useRef<number | null>(null);
   const celebrationTimeoutRef = useRef<number | null>(null);
+  const bigWinnerTimeoutRef = useRef<number | null>(null);
   const entriesRef = useRef<SpinnerEntry[]>(entries);
   const soundEnabledRef = useRef(soundEnabled);
   const winMultiplierRef = useRef(winMultiplier);
@@ -129,6 +154,9 @@ function Spinner() {
       }
       if (celebrationTimeoutRef.current !== null) {
         window.clearTimeout(celebrationTimeoutRef.current);
+      }
+      if (bigWinnerTimeoutRef.current !== null) {
+        window.clearTimeout(bigWinnerTimeoutRef.current);
       }
     };
   }, []);
@@ -248,6 +276,18 @@ function Spinner() {
       celebrationTimeoutRef.current = null;
     }, CELEBRATION_DURATION_MS);
 
+    // Big center-screen winning-number reveal: fades in, holds briefly,
+    // fades out and hides — independent of (and in addition to) the result
+    // panel's own always-visible winning-number display.
+    setShowBigWinner(true);
+    if (bigWinnerTimeoutRef.current !== null) {
+      window.clearTimeout(bigWinnerTimeoutRef.current);
+    }
+    bigWinnerTimeoutRef.current = window.setTimeout(() => {
+      setShowBigWinner(false);
+      bigWinnerTimeoutRef.current = null;
+    }, BIG_WINNER_DURATION_MS);
+
     const roundHistoryEntry: SpinnerRoundHistory = createRoundHistory({
       gameType: "SPINNER",
       winningSelection: winner as number,
@@ -271,6 +311,11 @@ function Spinner() {
 
     setSpinError(null);
     clearCelebration();
+    setShowBigWinner(false);
+    if (bigWinnerTimeoutRef.current !== null) {
+      window.clearTimeout(bigWinnerTimeoutRef.current);
+      bigWinnerTimeoutRef.current = null;
+    }
 
     // Result is generated first; the animation only visualizes it afterwards.
     const winner = generateWinningNumber();
@@ -338,6 +383,11 @@ function Spinner() {
     setWinners([]);
     setSpinError(null);
     clearCelebration();
+    setShowBigWinner(false);
+    if (bigWinnerTimeoutRef.current !== null) {
+      window.clearTimeout(bigWinnerTimeoutRef.current);
+      bigWinnerTimeoutRef.current = null;
+    }
     roundEndsAtRef.current = Date.now() + roundDurationSecondsRef.current * 1000;
     setRemainingSeconds(roundDurationSecondsRef.current);
     setRoundStatus("OPEN");
@@ -354,7 +404,32 @@ function Spinner() {
 
   return (
     <div className="spinner-page" style={{ backgroundImage: `url(${spinnerBackground})` }}>
+      <div className="spinner-screen-sparkles" aria-hidden="true">
+        {SCREEN_SPARKLES.map((s, i) => (
+          <span
+            key={i}
+            className="spinner-screen-sparkle"
+            style={{
+              left: `${s.x}%`,
+              top: `${s.y}%`,
+              fontSize: s.size,
+              animationDelay: s.delay,
+              animationDuration: s.duration,
+            }}
+          >
+            ✷
+          </span>
+        ))}
+      </div>
+
       {isCelebrating && hasWinner && <div className="spinner-flash" aria-hidden="true" />}
+
+      {showBigWinner && winningNumber !== null && (
+        <div className="horse-race-big-winner" aria-hidden="true">
+          <span className="horse-race-big-winner__label">Winning Number</span>
+          <span className="horse-race-big-winner__number">{winningNumber}</span>
+        </div>
+      )}
 
       <header className="spinner-page__header">
         <GlowText as="h1" color="blue" className="spinner-page__title">
@@ -389,6 +464,20 @@ function Spinner() {
       </header>
 
       <div className="spinner-page__body">
+        <div className="spinner-corner spinner-corner--score">
+          <PlayerEntriesPanel
+            entries={entries}
+            roundStatus={roundStatus}
+            winners={winningNumber !== null ? winners : undefined}
+            onRemove={handleRemoveEntry}
+            onClear={handleClearEntries}
+          />
+        </div>
+
+        <div className="spinner-corner spinner-corner--timer">
+          <TimerDisplay remainingSeconds={remainingSeconds} />
+        </div>
+
         <section className="spinner-left">
           <div className="spinner-decor" aria-hidden="true">
             <svg className="spinner-decor-line spinner-decor-line--left" viewBox="0 0 120 200" fill="none">
@@ -426,16 +515,35 @@ function Spinner() {
           </NeonButton>
         </section>
 
-        <section className="spinner-right">
-          <PlayerEntriesPanel
-            entries={entries}
-            roundStatus={roundStatus}
-            winners={winningNumber !== null ? winners : undefined}
-            onRemove={handleRemoveEntry}
-            onClear={handleClearEntries}
+        <div className="spinner-corner spinner-corner--winner">
+          <WinningNumberPanel
+            value={winningNumber}
+            winners={winners}
+            celebrating={isCelebrating}
+            canStartNewRound={canStartNewRound}
+            onNewRound={handleNewRound}
           />
+        </div>
 
-          <NeonPanel className="entry-controls">
+        <div className="spinner-corner spinner-corner--history">
+          <NeonPanel className="spinner-recent-results">
+            <span className="spinner-recent-results__label">Last Results</span>
+            <div className="spinner-recent-results__chips">
+              {history.length === 0 ? (
+                <span className="spinner-recent-results__empty">No results yet.</span>
+              ) : (
+                history.slice(0, 8).map((round) => (
+                  <span className="spinner-recent-results__chip" key={round.id}>
+                    {round.winningSelection}
+                  </span>
+                ))
+              )}
+            </div>
+          </NeonPanel>
+        </div>
+
+        <div className="spinner-bottom-controls">
+          <NeonPanel className="entry-controls entry-controls--bar">
             <div className="entry-controls__field">
               <label className="field-label">Player Name</label>
               <input
@@ -473,18 +581,7 @@ function Spinner() {
               Add Entry
             </NeonButton>
           </NeonPanel>
-
-          <div className="spinner-stats-row">
-            <TimerDisplay remainingSeconds={remainingSeconds} />
-            <WinningNumberPanel
-              value={winningNumber}
-              winners={winners}
-              celebrating={isCelebrating}
-              canStartNewRound={canStartNewRound}
-              onNewRound={handleNewRound}
-            />
-          </div>
-        </section>
+        </div>
       </div>
 
       {historyOpen && (

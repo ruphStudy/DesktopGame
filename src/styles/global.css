@@ -677,30 +677,62 @@ body::before {
   animation-delay: 1.5s;
 }
 
+/* Arcade-machine composition: score/entries top-left, timer left-middle,
+   the wheel dominant in the center, winning-number top-right, recent
+   results right-middle, and the bet/entry bar spanning the bottom. */
 .spinner-page__body {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 1.1fr 1fr;
-  gap: 28px;
+  grid-template-columns: 260px 1fr 260px;
+  grid-template-rows: auto 1fr auto;
+  gap: 14px 22px;
 }
 
 .spinner-left {
+  grid-column: 2;
+  grid-row: 1 / span 2;
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 18px;
+  gap: 14px;
   min-height: 0;
 }
 
-.spinner-right {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 14px;
+.spinner-corner {
+  min-width: 0;
   min-height: 0;
+}
+
+.spinner-corner--score {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.spinner-corner--timer {
+  grid-column: 1;
+  grid-row: 2;
+  align-self: center;
+}
+
+.spinner-corner--winner {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+.spinner-corner--history {
+  grid-column: 3;
+  grid-row: 2;
+  align-self: center;
+}
+
+.spinner-bottom-controls {
+  grid-column: 1 / -1;
+  grid-row: 3;
+  display: flex;
+  justify-content: center;
 }
 
 /* Decorative zig-zag lines + sparkles around the wheel (static/subtle only). */
@@ -808,10 +840,50 @@ body::before {
   }
 }
 
+/* Full-screen ambient shimmer: fixed stars scattered across the whole page
+   (not just the wheel), each growing big/bright then shrinking back small
+   on a loop, staggered per star so the screen feels alive. Sits above the
+   panels (not just in the gaps between them) so it reads as a whole-screen
+   effect regardless of the layout underneath; pointer-events stay disabled
+   so it never blocks clicks. */
+.spinner-screen-sparkles {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+}
+
+.spinner-screen-sparkle {
+  position: absolute;
+  line-height: 1;
+  color: #ffffff;
+  /* Dark inner halo first so the star still reads clearly against the
+     similarly gold/cream background, then the white glow on top of it. */
+  text-shadow:
+    0 0 4px rgba(30, 15, 0, 0.85),
+    0 0 10px currentColor,
+    0 0 22px currentColor;
+  animation-name: screen-sparkle-twinkle;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+@keyframes screen-sparkle-twinkle {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: translate(-50%, -50%) scale(0.35);
+  }
+  50% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(2);
+  }
+}
+
 /* SpinnerWheel */
 .spinner-wheel-wrap {
   position: relative;
-  width: min(480px, 38vw, 48vh);
+  width: min(760px, 50vw, 62vh);
   aspect-ratio: 1;
 }
 
@@ -1444,6 +1516,84 @@ body::before {
   animation-delay: 0.6s;
 }
 
+/* Bottom bet-bar variant of the entry-controls panel: fields sit side by
+   side (name / numbers / points / add) instead of stacked, and the number
+   selector lays out as a single row of 10 to match the arcade bottom row. */
+.entry-controls--bar {
+  flex-direction: row;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 18px;
+  padding: 12px 26px;
+  max-width: min(920px, 90vw);
+}
+
+.entry-controls--bar .entry-controls__field {
+  flex: 0 0 auto;
+}
+
+.entry-controls--bar .entry-controls__field:nth-child(1) {
+  width: 170px;
+}
+
+.entry-controls--bar .entry-controls__field:nth-child(3) {
+  width: 90px;
+}
+
+.entry-controls--bar .number-selector {
+  grid-template-columns: repeat(10, 32px);
+  gap: 5px;
+}
+
+.entry-controls--bar .entry-controls__add-btn {
+  align-self: flex-end;
+  width: auto;
+  margin-top: 0;
+  padding: 10px 26px;
+}
+
+/* Compact "Last Results" strip (right-middle). */
+.spinner-recent-results {
+  padding: 10px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.spinner-recent-results__label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.spinner-recent-results__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.spinner-recent-results__chip {
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: linear-gradient(180deg, var(--gold-light), var(--gold-main));
+  border: 1.5px solid var(--gold-bright);
+  color: var(--dark-contrast);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.spinner-recent-results__empty {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
 /* Number selector (0-9) */
 .number-selector {
   display: grid;
@@ -1860,7 +2010,7 @@ body::before {
 }
 
 .number-selector--horses {
-  grid-template-columns: repeat(6, 40px);
+  grid-template-columns: repeat(5, 40px);
 }
 
 /* ================= Horse Racing page ================= */
@@ -1955,7 +2105,7 @@ body::before {
   display: flex;
   align-items: center;
   gap: 12px;
-  height: 58px;
+  height: 40px;
   border-bottom: 1px solid rgba(120, 70, 0, 0.22);
 }
 
@@ -1969,8 +2119,8 @@ body::before {
 
 .race-lane__badge {
   flex-shrink: 0;
-  width: 26px;
-  height: 26px;
+  width: 22px;
+  height: 22px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1978,7 +2128,7 @@ body::before {
   background: linear-gradient(180deg, var(--gold-light), var(--gold-main));
   border: 1.5px solid var(--gold-bright);
   color: var(--dark-contrast);
-  font-size: 13px;
+  font-size: 11px;
   font-weight: 800;
 }
 
@@ -1992,7 +2142,7 @@ body::before {
   position: absolute;
   left: 0;
   top: 0;
-  width: 64px;
+  width: 80px;
   height: 100%;
   z-index: 1;
 }
@@ -2009,23 +2159,66 @@ body::before {
 .race-horse__img {
   position: relative;
   z-index: 1;
-  width: 64px;
-  height: 48px;
+  width: 80px;
+  height: 60px;
   object-fit: contain;
   filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
   pointer-events: none;
   user-select: none;
 }
 
+/* Small speech-bubble style tag pinned above the horse showing its number.
+   Lives inside the same translated mover so it always travels with the
+   horse and stays visible throughout the race. */
+.race-horse__tag {
+  position: absolute;
+  z-index: 3;
+  top: -24px;
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 15px;
+  padding: 1px 4px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, var(--gold-light), var(--gold-main));
+  border: 1px solid var(--gold-bright);
+  color: var(--dark-contrast);
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 14px;
+  text-align: center;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+
+.race-horse__tag::after {
+  content: "";
+  position: absolute;
+  bottom: -4px;
+  left: 50%;
+  transform: translateX(-50%);
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 4px solid var(--gold-main);
+}
+
+.race-track--fullscreen .race-horse__tag {
+  top: -34px;
+  min-width: 20px;
+  padding: 2px 6px;
+  font-size: 13px;
+  line-height: 18px;
+}
+
 /* Soft contact shadow grounding the horse to the lane; moves with it since
-   it lives inside the same translated mover. */
+   it lives inside the same translated mover. Sits near the image's actual
+   (overflowing) feet rather than the lane box's own edge — see the sizing
+   note above .race-track--fullscreen below for how the overflow is sized. */
 .race-horse__shadow {
   position: absolute;
   z-index: 0;
-  bottom: 4px;
+  bottom: -8px;
   left: 50%;
-  width: 46px;
-  height: 10px;
+  width: 56px;
+  height: 12px;
   transform: translateX(-50%);
   background: radial-gradient(ellipse at center, rgba(30, 15, 0, 0.4), transparent 72%);
   border-radius: 50%;
@@ -2033,46 +2226,48 @@ body::before {
 
 /* Fullscreen race view: bigger lanes/horses filling the whole page width
    while a race is in progress (betting panel hidden — see
-   .horse-race-page__body--racing). Sized to still fit the 1366x768 minimum
-   target without vertical overflow. Pixel widths here must stay in sync
-   with HORSE_WIDTH_PX_FULLSCREEN in RaceTrack.tsx. */
+   .horse-race-page__body--racing). Lane height is deliberately shorter than
+   the horse image so all 10 lanes fit the 1366x768 minimum target with no
+   scrollbar — horses overflow their own lane row and lightly overlap
+   neighboring lanes, which is intentional. Pixel widths here must stay in
+   sync with HORSE_WIDTH_PX_FULLSCREEN in RaceTrack.tsx. */
 .race-track--fullscreen .race-lane {
-  height: 90px;
+  height: 50px;
   gap: 14px;
 }
 
 .race-track--fullscreen .race-lane__badge {
-  width: 34px;
-  height: 34px;
-  font-size: 16px;
+  width: 28px;
+  height: 28px;
+  font-size: 13px;
 }
 
 .race-track--fullscreen .race-horse-mover {
-  width: 96px;
+  width: 110px;
 }
 
 .race-track--fullscreen .race-horse__img {
-  width: 96px;
-  height: 72px;
+  width: 110px;
+  height: 82px;
 }
 
 .race-track--fullscreen .race-horse__shadow {
-  width: 68px;
-  height: 14px;
-  bottom: 6px;
+  width: 76px;
+  height: 15px;
+  bottom: -14px;
 }
 
 .race-track--fullscreen .race-track__start-line {
-  left: 48px;
+  left: 42px;
 }
 
 .race-track__start-line {
   position: absolute;
   top: 0;
   bottom: 0;
-  /* Aligns with the lane path's left edge (badge width 26px + 12px gap),
+  /* Aligns with the lane path's left edge (badge width 22px + 12px gap),
      matching where `.race-horse-mover` actually starts at 0% progress. */
-  left: 38px;
+  left: 34px;
   width: 3px;
   background: linear-gradient(180deg, var(--gold-bright), var(--gold-main));
   border-radius: 2px;
@@ -2216,4 +2411,64 @@ body::before {
   pointer-events: none;
   z-index: 50;
   animation: spinner-flash-pulse 0.6s ease-out forwards;
+}
+
+/* Big center-screen winning-number reveal: fades/scales in, holds briefly,
+   then fades out and unmounts. Purely additive — the result panel's own
+   winning-number display is untouched and stays visible throughout. */
+.horse-race-big-winner {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: radial-gradient(circle, rgba(20, 10, 0, 0.5), rgba(20, 10, 0, 0.15) 60%, transparent 85%);
+  pointer-events: none;
+  animation: horse-big-winner-reveal 2.6s ease-in-out forwards;
+}
+
+.horse-race-big-winner__label {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 6px;
+  text-transform: uppercase;
+  color: var(--cream);
+  text-shadow: 0 0 12px rgba(0, 0, 0, 0.6);
+}
+
+.horse-race-big-winner__number {
+  font-size: clamp(120px, 22vw, 260px);
+  font-weight: 900;
+  line-height: 1;
+  color: var(--gold-bright);
+  background: linear-gradient(180deg, #fffbe8, var(--gold-bright) 45%, var(--orange) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 30px rgba(255, 196, 0, 0.6)) drop-shadow(0 4px 10px rgba(0, 0, 0, 0.5));
+}
+
+@keyframes horse-big-winner-reveal {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  14% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  22% {
+    transform: scale(1);
+  }
+  78% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.12);
+  }
 }

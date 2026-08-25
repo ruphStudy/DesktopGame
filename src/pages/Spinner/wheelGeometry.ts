@@ -25,7 +25,8 @@ export function calculateSpinTargetRotation({
   minFullTurns = 6,
   maxFullTurns = 9,
 }: SpinTargetOptions): number {
-  const midAngle = getSegmentMidAngle(winningNumber);
+  // winningNumber is 1-indexed (1-10); segment geometry below is 0-indexed.
+  const midAngle = getSegmentMidAngle(winningNumber - 1);
   const targetMod = (360 - midAngle) % 360;
   const currentMod = ((currentRotation % 360) + 360) % 360;
   const deltaToTarget = (targetMod - currentMod + 360) % 360;

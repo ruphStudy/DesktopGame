@@ -14,7 +14,7 @@ import { HORSE_COUNT } from "./types";
 import { generateWinningHorse } from "./random";
 import { generateRacePlan } from "./racePlan";
 import type { RacePlan } from "./racePlan";
-import { playRaceStartSound, playRaceFinishSound } from "./sound";
+import { playRaceStartSound, playRaceFinishSound, playWinnerCheerSound } from "./sound";
 import type { RoundStatus, GameWinner, GameRoundHistory } from "../../game-engine/types/gameTypes";
 import {
   createEntry,
@@ -38,6 +38,7 @@ const HORSE_RACING_CONFIG_PREFIX = "horseRacing";
 const DEFAULT_POINTS = "10";
 const START_POSITIONS = Array(HORSE_COUNT).fill(0);
 const CELEBRATION_DURATION_MS = 3000;
+const BIG_WINNER_DURATION_MS = 2600;
 
 interface FormErrors {
   horse?: string;
@@ -64,6 +65,7 @@ function HorseRace() {
   const [winningHorse, setWinningHorse] = useState<number | null>(null);
   const [winners, setWinners] = useState<GameWinner[]>([]);
   const [isCelebrating, setIsCelebrating] = useState(false);
+  const [showBigWinner, setShowBigWinner] = useState(false);
 
   const [history, setHistory] = useState<GameRoundHistory[]>([]);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -71,6 +73,7 @@ function HorseRace() {
   const isRacingRef = useRef(false);
   const raceTimeoutsRef = useRef<number[]>([]);
   const celebrationTimeoutRef = useRef<number | null>(null);
+  const bigWinnerTimeoutRef = useRef<number | null>(null);
   const configRef = useRef(config);
   const entriesRef = useRef(entries);
   const startRaceRef = useRef<() => void>(() => {});
@@ -128,6 +131,9 @@ function HorseRace() {
       raceTimeoutsRef.current.forEach((id) => window.clearTimeout(id));
       if (celebrationTimeoutRef.current !== null) {
         window.clearTimeout(celebrationTimeoutRef.current);
+      }
+      if (bigWinnerTimeoutRef.current !== null) {
+        window.clearTimeout(bigWinnerTimeoutRef.current);
       }
     };
   }, []);
@@ -231,6 +237,9 @@ function HorseRace() {
 
     if (configRef.current.soundEnabled) {
       playRaceFinishSound(matchedWinners.length > 0);
+      if (matchedWinners.length > 0) {
+        playWinnerCheerSound();
+      }
     }
 
     // Winning horse always gets a highlight; the full flash/sparkle burst
@@ -243,7 +252,23 @@ function HorseRace() {
     celebrationTimeoutRef.current = window.setTimeout(() => {
       setIsCelebrating(false);
       celebrationTimeoutRef.current = null;
+      // Horses glide back to the starting line once the celebration settles,
+      // without waiting for "New Race" (round stays COMPLETED either way).
+      setTransitionMs(900);
+      setPositions(START_POSITIONS);
     }, CELEBRATION_DURATION_MS);
+
+    // Big center-screen winning number: fades in, holds briefly, fades out
+    // and hides — independent of (and in addition to) the result panel's
+    // own always-visible winning-number display.
+    setShowBigWinner(true);
+    if (bigWinnerTimeoutRef.current !== null) {
+      window.clearTimeout(bigWinnerTimeoutRef.current);
+    }
+    bigWinnerTimeoutRef.current = window.setTimeout(() => {
+      setShowBigWinner(false);
+      bigWinnerTimeoutRef.current = null;
+    }, BIG_WINNER_DURATION_MS);
 
     const roundHistoryEntry = createRoundHistory({
       gameType: "HORSE_RACING",
@@ -271,6 +296,7 @@ function HorseRace() {
     setWinningHorse(null);
     setWinners([]);
     setIsCelebrating(false);
+    setShowBigWinner(false);
     setPositions(START_POSITIONS);
     setTransitionMs(0);
     setRoundStatus("LOCKED");
@@ -284,6 +310,10 @@ function HorseRace() {
     if (celebrationTimeoutRef.current !== null) {
       window.clearTimeout(celebrationTimeoutRef.current);
       celebrationTimeoutRef.current = null;
+    }
+    if (bigWinnerTimeoutRef.current !== null) {
+      window.clearTimeout(bigWinnerTimeoutRef.current);
+      bigWinnerTimeoutRef.current = null;
     }
 
     // The winner and the full animation plan are generated up front — the
@@ -308,9 +338,14 @@ function HorseRace() {
     setWinners([]);
     setStartError(null);
     setIsCelebrating(false);
+    setShowBigWinner(false);
     if (celebrationTimeoutRef.current !== null) {
       window.clearTimeout(celebrationTimeoutRef.current);
       celebrationTimeoutRef.current = null;
+    }
+    if (bigWinnerTimeoutRef.current !== null) {
+      window.clearTimeout(bigWinnerTimeoutRef.current);
+      bigWinnerTimeoutRef.current = null;
     }
     setPositions(START_POSITIONS);
     setTransitionMs(0);
@@ -329,6 +364,13 @@ function HorseRace() {
   return (
     <div className="horse-race-page">
       {isCelebrating && hasWinner && <div className="horse-race-flash" aria-hidden="true" />}
+
+      {showBigWinner && winningHorse !== null && (
+        <div className="horse-race-big-winner" aria-hidden="true">
+          <span className="horse-race-big-winner__label">Winning Horse</span>
+          <span className="horse-race-big-winner__number">{winningHorse}</span>
+        </div>
+      )}
 
       <header className="horse-race-page__header">
         <div>

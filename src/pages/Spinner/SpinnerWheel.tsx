@@ -69,7 +69,9 @@ const SEGMENTS = Array.from({ length: SEGMENT_COUNT }, (_, i) => {
   const endAngle = startAngle + SEGMENT_ANGLE;
   const midAngle = getSegmentMidAngle(i);
   return {
-    number: i,
+    // Wedge position stays 0-indexed (i); the displayed/comparable number
+    // is the 1-indexed label (1-10).
+    number: i + 1,
     color: SEGMENT_COLORS[i % SEGMENT_COLORS.length],
     path: describeSlice(CENTER, CENTER, OUTER_RADIUS, startAngle, endAngle),
     midAngle,
@@ -142,7 +144,7 @@ function SpinnerWheel({
         className="spinner-wheel"
         viewBox={`0 0 ${SIZE} ${SIZE}`}
         role="img"
-        aria-label="Spinner wheel with numbers 0 to 9"
+        aria-label="Spinner wheel with numbers 1 to 10"
       >
         <defs>
           <linearGradient id="spinnerRimGradient" x1="0%" y1="0%" x2="100%" y2="100%">

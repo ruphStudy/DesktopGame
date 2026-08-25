@@ -6,5 +6,5 @@ export interface HorseRaceEntry {
   createdAt: number;
 }
 
-export const HORSE_COUNT = 6;
+export const HORSE_COUNT = 10;
 export const HORSES = Array.from({ length: HORSE_COUNT }, (_, i) => i + 1);

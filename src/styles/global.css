@@ -1516,41 +1516,96 @@ body::before {
   animation-delay: 0.6s;
 }
 
-/* Bottom bet-bar variant of the entry-controls panel: fields sit side by
-   side (name / numbers / points / add) instead of stacked, and the number
-   selector lays out as a single row of 10 to match the arcade bottom row. */
-.entry-controls--bar {
-  flex-direction: row;
-  align-items: flex-end;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 18px;
+/* Arcade bid panel: a full row of number+bid-textbox pairs (each number
+   directly paired with its own amount box, no separate "select number then
+   points" step), with a compact player-name field and the main Add Entry
+   button above it. */
+.entry-controls--bid {
+  gap: 10px;
   padding: 12px 26px;
-  max-width: min(920px, 90vw);
+  max-width: min(980px, 92vw);
 }
 
-.entry-controls--bar .entry-controls__field {
-  flex: 0 0 auto;
+.bid-panel__top {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
 }
 
-.entry-controls--bar .entry-controls__field:nth-child(1) {
-  width: 170px;
+.bid-panel__name-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--text-muted);
 }
 
-.entry-controls--bar .entry-controls__field:nth-child(3) {
-  width: 90px;
+.bid-panel__name-input {
+  width: 150px;
 }
 
-.entry-controls--bar .number-selector {
-  grid-template-columns: repeat(10, 32px);
-  gap: 5px;
+.bid-panel__error {
+  margin: 0;
 }
 
-.entry-controls--bar .entry-controls__add-btn {
-  align-self: flex-end;
+.bid-panel__add-btn {
+  align-self: auto;
   width: auto;
   margin-top: 0;
-  padding: 10px 26px;
+  padding: 10px 30px;
+}
+
+.bid-row {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+
+.bid-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.bid-slot__input {
+  width: 52px;
+  padding: 6px 4px;
+  text-align: center;
+  font-size: 13px;
+  background-color: rgba(50, 26, 0, 0.55);
+  border: 1px solid var(--border-gold);
+  border-radius: 4px;
+  color: var(--cream);
+}
+
+.bid-slot__input:focus {
+  outline: none;
+  border-color: var(--gold-bright);
+  box-shadow: 0 0 8px var(--glow-gold);
+}
+
+.bid-slot__input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.bid-slot__number {
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: linear-gradient(180deg, var(--gold-light), var(--gold-main));
+  border: 1.5px solid var(--gold-bright);
+  color: var(--dark-contrast);
+  font-size: 12px;
+  font-weight: 800;
 }
 
 /* Compact "Last Results" strip (right-middle). */

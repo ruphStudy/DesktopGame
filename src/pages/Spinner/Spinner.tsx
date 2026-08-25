@@ -4,7 +4,6 @@ import GlowText from "../../components/GlowText";
 import NeonButton from "../../components/NeonButton";
 import NeonPanel from "../../components/NeonPanel";
 import SpinnerWheel from "./SpinnerWheel";
-import NumberSelector from "./NumberSelector";
 import PlayerEntriesPanel from "./PlayerEntriesPanel";
 import TimerDisplay from "./TimerDisplay";
 import WinningNumberPanel from "./WinningNumberPanel";
@@ -28,7 +27,9 @@ import { loadGameConfig, saveGameConfig } from "../../game-engine/config/gameCon
 
 const SPINNER_CONFIG_PREFIX = "spinner";
 
-const DEFAULT_POINTS = "10";
+// Each number 1-10 gets its own bid textbox, paired directly with it.
+const BID_NUMBERS = Array.from({ length: 10 }, (_, i) => i + 1);
+
 const MIN_SPIN_DURATION_MS = 6500;
 const MAX_SPIN_DURATION_MS = 7500;
 const BIG_WINNER_DURATION_MS = 2600;
@@ -55,11 +56,6 @@ const SCREEN_SPARKLES = [
   { x: 88, y: 92, size: 13, delay: "2.3s", duration: "3.6s" },
 ] as const;
 
-interface FormErrors {
-  number?: string;
-  points?: string;
-}
-
 function Spinner() {
   const navigate = useNavigate();
 
@@ -67,9 +63,8 @@ function Spinner() {
   const [entries, setEntries] = useState<SpinnerEntry[]>([]);
 
   const [playerName, setPlayerName] = useState("");
-  const [selectedNumber, setSelectedNumber] = useState<number | null>(null);
-  const [pointsInput, setPointsInput] = useState(DEFAULT_POINTS);
-  const [errors, setErrors] = useState<FormErrors>({});
+  const [bidAmounts, setBidAmounts] = useState<Partial<Record<number, string>>>({});
+  const [bidError, setBidError] = useState<string | null>(null);
 
   const [rotation, setRotation] = useState(0);
   const [spinDurationMs, setSpinDurationMs] = useState(MIN_SPIN_DURATION_MS);
@@ -174,59 +169,91 @@ function Spinner() {
 
   function resetForm() {
     setPlayerName("");
-    setSelectedNumber(null);
-    setPointsInput(DEFAULT_POINTS);
-    setErrors({});
+    setBidAmounts({});
   }
 
-  function handleSelectNumber(value: number) {
-    setSelectedNumber(value);
-    setErrors((prev) => ({ ...prev, number: undefined }));
-  }
-
-  function handlePointsChange(value: string) {
-    setPointsInput(value);
-    setErrors((prev) => ({ ...prev, points: undefined }));
-  }
-
-  function handleAddEntry() {
-    if (!canEdit) return;
-
-    const nextErrors: FormErrors = {};
-
-    if (selectedNumber === null) {
-      nextErrors.number = "Select a number.";
-    }
-
-    const parsedPoints = Number(pointsInput);
-    if (pointsInput.trim() === "" || !Number.isFinite(parsedPoints) || parsedPoints < 1) {
-      nextErrors.points = "Enter valid points.";
-    }
-
-    if (Object.keys(nextErrors).length > 0) {
-      setErrors(nextErrors);
-      return;
-    }
-
-    const result = createEntry({
-      playerName,
-      selection: selectedNumber,
-      points: parsedPoints,
-      existingEntryCount: getEntryCount(entries),
-    });
-
-    if (!result.ok) return;
-
-    const entry: SpinnerEntry = {
+  function toSpinnerEntry(result: Extract<ReturnType<typeof createEntry>, { ok: true }>): SpinnerEntry {
+    return {
       id: result.entry.id,
       playerName: result.entry.playerName,
       number: result.entry.selection,
       points: result.entry.points,
       createdAt: result.entry.createdAt,
     };
+  }
 
-    setEntries((prev) => [...prev, entry]);
+  function handleBidChange(number: number, value: string) {
+    setBidAmounts((prev) => ({ ...prev, [number]: value }));
+    setBidError(null);
+  }
+
+  /** Adds a single number's bid immediately (Enter inside its textbox). */
+  function handleBidEnter(number: number) {
+    if (!canEdit) return;
+
+    const raw = bidAmounts[number] ?? "";
+    if (raw.trim() === "") return;
+
+    const parsedPoints = Number(raw);
+    if (!Number.isFinite(parsedPoints) || parsedPoints < 1) {
+      setBidError("Enter a valid bid amount.");
+      return;
+    }
+
+    const result = createEntry({
+      playerName,
+      selection: number,
+      points: parsedPoints,
+      existingEntryCount: getEntryCount(entries),
+    });
+
+    if (!result.ok) return;
+
+    setEntries((prev) => [...prev, toSpinnerEntry(result)]);
+    setBidAmounts((prev) => {
+      const next = { ...prev };
+      delete next[number];
+      return next;
+    });
+    setBidError(null);
+  }
+
+  /** Adds every number with a currently valid bid amount as its own entry
+   * (main ADD ENTRY button) — invalid/empty boxes are silently skipped. */
+  function handleAddAllBids() {
+    if (!canEdit) return;
+
+    const newEntries: SpinnerEntry[] = [];
+    let runningCount = getEntryCount(entries);
+
+    for (const number of BID_NUMBERS) {
+      const raw = bidAmounts[number] ?? "";
+      if (raw.trim() === "") continue;
+
+      const parsedPoints = Number(raw);
+      if (!Number.isFinite(parsedPoints) || parsedPoints < 1) continue;
+
+      const result = createEntry({
+        playerName,
+        selection: number,
+        points: parsedPoints,
+        existingEntryCount: runningCount,
+      });
+
+      if (!result.ok) continue;
+
+      newEntries.push(toSpinnerEntry(result));
+      runningCount += 1;
+    }
+
+    if (newEntries.length === 0) {
+      setBidError("Enter a bid amount for at least one number.");
+      return;
+    }
+
+    setEntries((prev) => [...prev, ...newEntries]);
     resetForm();
+    setBidError(null);
   }
 
   function handleRemoveEntry(id: string) {
@@ -543,43 +570,51 @@ function Spinner() {
         </div>
 
         <div className="spinner-bottom-controls">
-          <NeonPanel className="entry-controls entry-controls--bar">
-            <div className="entry-controls__field">
-              <label className="field-label">Player Name</label>
-              <input
-                type="text"
-                className="input input--full"
-                placeholder="Enter name (optional)"
-                value={playerName}
-                onChange={(e) => setPlayerName(e.target.value)}
+          <NeonPanel className="entry-controls entry-controls--bid">
+            <div className="bid-panel__top">
+              <label className="bid-panel__name-label">
+                Player
+                <input
+                  type="text"
+                  className="input bid-panel__name-input"
+                  placeholder="Optional"
+                  value={playerName}
+                  onChange={(e) => setPlayerName(e.target.value)}
+                  disabled={!canEdit}
+                />
+              </label>
+              {bidError && <p className="field-error bid-panel__error">{bidError}</p>}
+              <NeonButton
+                color="blue"
+                className="entry-controls__add-btn bid-panel__add-btn"
+                onClick={handleAddAllBids}
                 disabled={!canEdit}
-              />
+              >
+                Add Entry
+              </NeonButton>
             </div>
-            <div className="entry-controls__field">
-              <label className="field-label">Select Number</label>
-              <NumberSelector selected={selectedNumber} onSelect={handleSelectNumber} disabled={!canEdit} />
-              {errors.number && <p className="field-error">{errors.number}</p>}
+
+            <div className="bid-row">
+              {BID_NUMBERS.map((number) => (
+                <div className="bid-slot" key={number}>
+                  <input
+                    type="number"
+                    min={1}
+                    className="bid-slot__input"
+                    value={bidAmounts[number] ?? ""}
+                    onChange={(e) => handleBidChange(number, e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleBidEnter(number);
+                      }
+                    }}
+                    disabled={!canEdit}
+                  />
+                  <span className="bid-slot__number">{number}</span>
+                </div>
+              ))}
             </div>
-            <div className="entry-controls__field">
-              <label className="field-label">Points</label>
-              <input
-                type="number"
-                className="input input--full"
-                min={1}
-                value={pointsInput}
-                onChange={(e) => handlePointsChange(e.target.value)}
-                disabled={!canEdit}
-              />
-              {errors.points && <p className="field-error">{errors.points}</p>}
-            </div>
-            <NeonButton
-              color="blue"
-              className="entry-controls__add-btn"
-              onClick={handleAddEntry}
-              disabled={!canEdit}
-            >
-              Add Entry
-            </NeonButton>
           </NeonPanel>
         </div>
       </div>

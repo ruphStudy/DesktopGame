@@ -15,6 +15,18 @@ import { generateWinningNumber } from "./random";
 import { playSpinStartSound, playWinSound } from "./sound";
 import { DEFAULT_ROUND_SECONDS, WIN_MULTIPLIER, MAX_HISTORY_ENTRIES, CELEBRATION_DURATION_MS } from "./types";
 import type { SpinnerEntry, RoundStatus, WinnerResult, SpinnerRoundHistory } from "./types";
+import { calculateWinners, calculateTotalPoints, createRoundHistory } from "../../game-engine/utils/gameUtils";
+import {
+  createEntry,
+  removeEntry,
+  clearEntries,
+  getEntryCount,
+  canMutateEntries,
+} from "../../game-engine/services/roundService";
+import { persistRoundHistory, loadRecentRoundHistory, clearPersistedRoundHistory } from "../../game-engine/services/persistenceService";
+import { loadGameConfig, saveGameConfig } from "../../game-engine/config/gameConfig";
+
+const SPINNER_CONFIG_PREFIX = "spinner";
 
 const DEFAULT_POINTS = "10";
 const MIN_SPIN_DURATION_MS = 6500;
@@ -23,10 +35,6 @@ const MAX_SPIN_DURATION_MS = 7500;
 interface FormErrors {
   number?: string;
   points?: string;
-}
-
-function createId() {
-  return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
 function Spinner() {
@@ -50,6 +58,9 @@ function Spinner() {
   const [remainingSeconds, setRemainingSeconds] = useState(DEFAULT_ROUND_SECONDS);
 
   const [soundEnabled, setSoundEnabled] = useState(true);
+  const [winMultiplier, setWinMultiplier] = useState(WIN_MULTIPLIER);
+  const [roundDurationSeconds, setRoundDurationSeconds] = useState(DEFAULT_ROUND_SECONDS);
+  const [autoSpinEnabled, setAutoSpinEnabled] = useState(true);
   const [history, setHistory] = useState<SpinnerRoundHistory[]>([]);
   const [historyOpen, setHistoryOpen] = useState(false);
 
@@ -59,6 +70,9 @@ function Spinner() {
   const celebrationTimeoutRef = useRef<number | null>(null);
   const entriesRef = useRef<SpinnerEntry[]>(entries);
   const soundEnabledRef = useRef(soundEnabled);
+  const winMultiplierRef = useRef(winMultiplier);
+  const roundDurationSecondsRef = useRef(roundDurationSeconds);
+  const autoSpinEnabledRef = useRef(autoSpinEnabled);
   const roundEndsAtRef = useRef<number>(Date.now() + DEFAULT_ROUND_SECONDS * 1000);
   const startSpinRef = useRef<() => void>(() => {});
 
@@ -71,6 +85,44 @@ function Spinner() {
   }, [soundEnabled]);
 
   useEffect(() => {
+    winMultiplierRef.current = winMultiplier;
+  }, [winMultiplier]);
+
+  useEffect(() => {
+    roundDurationSecondsRef.current = roundDurationSeconds;
+  }, [roundDurationSeconds]);
+
+  useEffect(() => {
+    autoSpinEnabledRef.current = autoSpinEnabled;
+  }, [autoSpinEnabled]);
+
+  // Load persisted history/config once on mount (no-ops outside Electron;
+  // missing/invalid values fall back to the existing hardcoded defaults).
+  useEffect(() => {
+    let cancelled = false;
+
+    loadRecentRoundHistory("SPINNER", MAX_HISTORY_ENTRIES).then((records) => {
+      if (!cancelled && records.length > 0) {
+        setHistory(records);
+      }
+    });
+
+    loadGameConfig(SPINNER_CONFIG_PREFIX).then((config) => {
+      if (cancelled) return;
+      setSoundEnabled(config.soundEnabled);
+      setWinMultiplier(config.winMultiplier);
+      setAutoSpinEnabled(config.autoSpinEnabled);
+      setRoundDurationSeconds(config.roundDurationSeconds);
+      roundEndsAtRef.current = Date.now() + config.roundDurationSeconds * 1000;
+      setRemainingSeconds(config.roundDurationSeconds);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
     return () => {
       if (fallbackTimeoutRef.current !== null) {
         window.clearTimeout(fallbackTimeoutRef.current);
@@ -81,7 +133,7 @@ function Spinner() {
     };
   }, []);
 
-  const canEdit = roundStatus === "OPEN";
+  const canEdit = canMutateEntries(roundStatus);
   const canStartNewRound = roundStatus === "LOCKED" && !isSpinning;
 
   function clearCelebration() {
@@ -128,12 +180,21 @@ function Spinner() {
       return;
     }
 
+    const result = createEntry({
+      playerName,
+      selection: selectedNumber,
+      points: parsedPoints,
+      existingEntryCount: getEntryCount(entries),
+    });
+
+    if (!result.ok) return;
+
     const entry: SpinnerEntry = {
-      id: createId(),
-      playerName: playerName.trim() || `Player ${entries.length + 1}`,
-      number: selectedNumber as number,
-      points: Math.floor(parsedPoints),
-      createdAt: Date.now(),
+      id: result.entry.id,
+      playerName: result.entry.playerName,
+      number: result.entry.selection,
+      points: result.entry.points,
+      createdAt: result.entry.createdAt,
     };
 
     setEntries((prev) => [...prev, entry]);
@@ -142,12 +203,12 @@ function Spinner() {
 
   function handleRemoveEntry(id: string) {
     if (!canEdit) return;
-    setEntries((prev) => prev.filter((entry) => entry.id !== id));
+    setEntries((prev) => removeEntry(prev, id, roundStatus));
   }
 
   function handleClearEntries() {
     if (!canEdit) return;
-    setEntries([]);
+    setEntries((prev) => clearEntries(prev, roundStatus));
     resetForm();
   }
 
@@ -163,14 +224,12 @@ function Spinner() {
     pendingWinnerRef.current = null;
 
     const roundEntries = entriesRef.current;
-    const matchedWinners: WinnerResult[] = roundEntries
-      .filter((entry) => entry.number === winner)
-      .map((entry) => ({
-        entryId: entry.id,
-        playerName: entry.playerName,
-        points: entry.points,
-        winningPoints: entry.points * WIN_MULTIPLIER,
-      }));
+    const matchedWinners: WinnerResult[] = calculateWinners(
+      roundEntries,
+      (entry) => entry.number === winner,
+      (entry) => entry.number,
+      winMultiplierRef.current,
+    );
 
     setIsSpinning(false);
     setWinningNumber(winner);
@@ -189,21 +248,17 @@ function Spinner() {
       celebrationTimeoutRef.current = null;
     }, CELEBRATION_DURATION_MS);
 
-    const totalWinningPoints = matchedWinners.reduce((sum, w) => sum + w.winningPoints, 0);
-    setHistory((prev) =>
-      [
-        {
-          id: createId(),
-          completedAt: Date.now(),
-          winningNumber: winner as number,
-          totalEntries: roundEntries.length,
-          totalPoints: roundEntries.reduce((sum, e) => sum + e.points, 0),
-          winnerCount: matchedWinners.length,
-          totalWinningPoints,
-        },
-        ...prev,
-      ].slice(0, MAX_HISTORY_ENTRIES),
-    );
+    const roundHistoryEntry: SpinnerRoundHistory = createRoundHistory({
+      gameType: "SPINNER",
+      winningSelection: winner as number,
+      totalEntries: roundEntries.length,
+      totalPoints: calculateTotalPoints(roundEntries),
+      winners: matchedWinners,
+    });
+    setHistory((prev) => [roundHistoryEntry, ...prev].slice(0, MAX_HISTORY_ENTRIES));
+    // Fire-and-forget: durability is a nice-to-have, must not delay the
+    // celebration/UI flow above.
+    void persistRoundHistory(roundHistoryEntry);
   }
 
   function startSpin() {
@@ -256,11 +311,16 @@ function Spinner() {
       setRemainingSeconds(remaining);
 
       if (remaining <= 0) {
+        if (!autoSpinEnabledRef.current) {
+          // Timer stays at 00:00; round remains OPEN and manual Spin Now
+          // is still available (does not touch entries/round status).
+          return;
+        }
         if (entriesRef.current.length > 0) {
           startSpinRef.current();
         } else {
-          roundEndsAtRef.current = Date.now() + DEFAULT_ROUND_SECONDS * 1000;
-          setRemainingSeconds(DEFAULT_ROUND_SECONDS);
+          roundEndsAtRef.current = Date.now() + roundDurationSecondsRef.current * 1000;
+          setRemainingSeconds(roundDurationSecondsRef.current);
         }
       }
     }
@@ -278,8 +338,8 @@ function Spinner() {
     setWinners([]);
     setSpinError(null);
     clearCelebration();
-    roundEndsAtRef.current = Date.now() + DEFAULT_ROUND_SECONDS * 1000;
-    setRemainingSeconds(DEFAULT_ROUND_SECONDS);
+    roundEndsAtRef.current = Date.now() + roundDurationSecondsRef.current * 1000;
+    setRemainingSeconds(roundDurationSecondsRef.current);
     setRoundStatus("OPEN");
     // Wheel keeps its current physical rotation; it is never reset to 0.
     // Recent round history is intentionally preserved here.
@@ -287,6 +347,7 @@ function Spinner() {
 
   function handleClearHistory() {
     setHistory([]);
+    void clearPersistedRoundHistory("SPINNER");
   }
 
   const hasWinner = winners.length > 0;
@@ -303,7 +364,18 @@ function Spinner() {
           <NeonButton
             color={soundEnabled ? "gold" : "purple"}
             className="home__action-btn"
-            onClick={() => setSoundEnabled((prev) => !prev)}
+            onClick={() =>
+              setSoundEnabled((prev) => {
+                const next = !prev;
+                void saveGameConfig(SPINNER_CONFIG_PREFIX, {
+                  roundDurationSeconds: roundDurationSecondsRef.current,
+                  winMultiplier: winMultiplierRef.current,
+                  soundEnabled: next,
+                  autoSpinEnabled: autoSpinEnabledRef.current,
+                });
+                return next;
+              })
+            }
           >
             Sound: {soundEnabled ? "On" : "Off"}
           </NeonButton>
@@ -341,6 +413,17 @@ function Spinner() {
             hasWinner={hasWinner}
             onSpinEnd={finishSpin}
           />
+
+          {spinError && <p className="spin-error">{spinError}</p>}
+          <NeonButton
+            color="orange"
+            className="spin-now-btn"
+            onClick={startSpin}
+            disabled={isSpinning || roundStatus !== "OPEN"}
+          >
+            <span className="spin-now-btn__title">{isSpinning ? "SPINNING..." : "SPIN"}</span>
+            {!isSpinning && <span className="spin-now-btn__subtitle">Click to Spin</span>}
+          </NeonButton>
         </section>
 
         <section className="spinner-right">
@@ -401,16 +484,6 @@ function Spinner() {
               onNewRound={handleNewRound}
             />
           </div>
-
-          {spinError && <p className="spin-error">{spinError}</p>}
-          <NeonButton
-            color="orange"
-            className="spin-now-btn"
-            onClick={startSpin}
-            disabled={isSpinning || roundStatus !== "OPEN"}
-          >
-            {isSpinning ? "Spinning..." : "Spin Now"}
-          </NeonButton>
         </section>
       </div>
 

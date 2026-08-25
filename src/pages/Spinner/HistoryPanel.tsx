@@ -45,7 +45,7 @@ function HistoryPanel({ history, onClose, onClear }: HistoryPanelProps) {
               {history.map((round, index) => (
                 <div className="history-panel__row" key={round.id}>
                   <span>{index + 1}</span>
-                  <span>{round.winningNumber}</span>
+                  <span>{round.winningSelection}</span>
                   <span>{round.totalEntries}</span>
                   <span>{round.winnerCount}</span>
                   <span>{round.totalWinningPoints}</span>

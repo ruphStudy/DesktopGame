@@ -141,6 +141,43 @@ body::before {
   width: 380px;
 }
 
+.settings-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 380px;
+}
+
+.settings-panel__title {
+  font-size: 18px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+
+.settings-panel__toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.settings-panel__status {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--gold-bright);
+  text-align: center;
+}
+
+.settings-panel__actions {
+  display: flex;
+  gap: 12px;
+}
+
+.settings-panel__actions .neon-btn {
+  flex: 1;
+}
+
 /* GlowText: metallic gold "game logo" text used for every page heading. */
 .glow-text {
   background: linear-gradient(
@@ -654,6 +691,7 @@ body::before {
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 18px;
   min-height: 0;
 }
 
@@ -690,14 +728,21 @@ body::before {
   right: 2%;
 }
 
+/* Background star sparkles — small blinking/twinkling ✦ glyphs, easily
+   visible but modest in size (not tiny dots, not oversized). */
 .spinner-spark {
   position: absolute;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--neon-gold);
-  box-shadow: 0 0 8px var(--neon-gold);
+  font-size: 18px;
+  line-height: 1;
+  color: var(--neon-gold);
+  text-shadow:
+    0 0 8px var(--neon-gold),
+    0 0 16px var(--neon-gold);
   animation: spark-twinkle 3s ease-in-out infinite;
+}
+
+.spinner-spark::before {
+  content: "✦";
 }
 
 .spinner-spark--1 {
@@ -708,26 +753,33 @@ body::before {
 .spinner-spark--2 {
   top: 22%;
   right: 14%;
-  background: var(--neon-blue);
-  box-shadow: 0 0 8px var(--neon-blue);
+  font-size: 19px;
+  color: var(--neon-blue);
+  text-shadow:
+    0 0 8px var(--neon-blue),
+    0 0 16px var(--neon-blue);
   animation-delay: 1s;
 }
 
 .spinner-spark--3 {
   bottom: 16%;
   left: 24%;
-  background: var(--neon-pink);
-  box-shadow: 0 0 8px var(--neon-pink);
+  font-size: 17px;
+  color: var(--neon-pink);
+  text-shadow:
+    0 0 8px var(--neon-pink),
+    0 0 16px var(--neon-pink);
   animation-delay: 2s;
 }
 
 .spinner-spark--4 {
   top: 46%;
   left: 8%;
-  width: 4px;
-  height: 4px;
-  background: var(--cream);
-  box-shadow: 0 0 6px var(--cream);
+  font-size: 14px;
+  color: var(--cream);
+  text-shadow:
+    0 0 6px var(--cream),
+    0 0 12px var(--cream);
   animation-duration: 3.8s;
   animation-delay: 0.6s;
 }
@@ -735,10 +787,11 @@ body::before {
 .spinner-spark--5 {
   bottom: 30%;
   right: 10%;
-  width: 6px;
-  height: 6px;
-  background: var(--gold-bright);
-  box-shadow: 0 0 9px var(--gold-bright);
+  font-size: 22px;
+  color: var(--gold-bright);
+  text-shadow:
+    0 0 9px var(--gold-bright),
+    0 0 18px var(--gold-bright);
   animation-duration: 4.4s;
   animation-delay: 1.7s;
 }
@@ -758,7 +811,7 @@ body::before {
 /* SpinnerWheel */
 .spinner-wheel-wrap {
   position: relative;
-  width: min(520px, 40vw, 56vh);
+  width: min(480px, 38vw, 48vh);
   aspect-ratio: 1;
 }
 
@@ -792,6 +845,33 @@ body::before {
   box-shadow:
     0 0 90px 22px rgba(255, 215, 0, 0.35),
     0 0 140px 34px rgba(255, 122, 26, 0.18);
+}
+
+/* Small fixed sparkle glyphs scattered across the wheel face (cheap: text
+   nodes with a staggered opacity/scale twinkle, no extra draw cost). */
+.wheel-sparkle {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  color: #fff7d1;
+  text-shadow:
+    0 0 6px #fff7d1,
+    0 0 12px var(--gold-bright);
+  pointer-events: none;
+  z-index: 4;
+  animation: wheel-sparkle-twinkle 2.6s ease-in-out infinite;
+}
+
+@keyframes wheel-sparkle-twinkle {
+  0%,
+  76%,
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.4) rotate(0deg);
+  }
+  88% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1) rotate(20deg);
+  }
 }
 
 /* Short-lived radial spark burst; only rendered while celebrating. */
@@ -875,49 +955,78 @@ body::before {
   }
 }
 
+/* Premium shield/gem pointer, fixed above the wheel while it spins. */
 .spinner-wheel-pointer {
   position: absolute;
-  top: -3%;
+  top: -8%;
   left: 50%;
+  width: 58px;
+  height: 72px;
   transform: translateX(-50%);
-  width: 0;
-  height: 0;
-  border-left: 16px solid transparent;
-  border-right: 16px solid transparent;
-  border-top: 27px solid var(--gold-2);
-  filter:
-    drop-shadow(0 0 8px var(--gold-1))
-    drop-shadow(0 2px 3px rgba(0, 0, 0, 0.55));
+  background: linear-gradient(160deg, #fffbe8 0%, #ffe873 22%, #ffd700 45%, #c98600 72%, #6b4500 100%);
+  clip-path: polygon(50% 100%, 2% 52%, 2% 16%, 22% 0%, 78% 0%, 98% 16%, 98% 52%);
+  border-radius: 10px 10px 2px 2px;
+  box-shadow:
+    0 0 18px rgba(255, 196, 0, 0.6),
+    0 5px 12px rgba(0, 0, 0, 0.5),
+    inset 0 3px 0 rgba(255, 255, 255, 0.6),
+    inset 0 -6px 10px rgba(107, 69, 0, 0.5);
   z-index: 2;
   animation: spinner-pointer-idle 2.4s ease-in-out infinite;
+}
+
+.spinner-wheel-pointer__bead {
+  position: absolute;
+  top: 4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fffbe8, #ffc400 60%, #8a5a00 100%);
+  box-shadow: 0 0 4px rgba(255, 196, 0, 0.7);
+}
+
+.spinner-wheel-pointer__bead--left {
+  left: -3px;
+}
+
+.spinner-wheel-pointer__bead--right {
+  right: -3px;
+}
+
+.spinner-wheel-pointer__gem {
+  position: absolute;
+  top: 20px;
+  left: 50%;
+  width: 22px;
+  height: 22px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff, #ff8a00 45%, #a83b00 100%);
+  box-shadow:
+    inset 0 0 4px rgba(0, 0, 0, 0.5),
+    0 0 9px rgba(255, 196, 0, 0.75);
+}
+
+.spinner-wheel-pointer__gem-shine {
+  position: absolute;
+  top: 3px;
+  left: 4px;
+  width: 6px;
+  height: 4px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.85);
 }
 
 @keyframes spinner-pointer-idle {
   0%,
   100% {
-    filter:
-      drop-shadow(0 0 8px var(--gold-1))
-      drop-shadow(0 2px 3px rgba(0, 0, 0, 0.55));
     transform: translateX(-50%) scale(1);
+    filter: drop-shadow(0 0 4px rgba(255, 196, 0, 0.4));
   }
   50% {
-    filter:
-      drop-shadow(0 0 13px var(--gold-1))
-      drop-shadow(0 2px 3px rgba(0, 0, 0, 0.55));
-    transform: translateX(-50%) scale(1.05);
+    transform: translateX(-50%) scale(1.04);
+    filter: drop-shadow(0 0 9px rgba(255, 196, 0, 0.7));
   }
-}
-
-.spinner-wheel-pointer::after {
-  content: "";
-  position: absolute;
-  top: 6px;
-  left: -9px;
-  width: 0;
-  height: 0;
-  border-left: 9px solid transparent;
-  border-right: 9px solid transparent;
-  border-top: 15px solid rgba(255, 246, 214, 0.8);
 }
 
 .spinner-wheel-pointer--active {
@@ -927,16 +1036,12 @@ body::before {
 @keyframes spinner-pointer-pulse {
   0%,
   100% {
-    filter:
-      drop-shadow(0 0 8px var(--gold-1))
-      drop-shadow(0 2px 3px rgba(0, 0, 0, 0.55));
     transform: translateX(-50%) scale(1);
+    filter: drop-shadow(0 0 5px rgba(255, 196, 0, 0.5));
   }
   50% {
-    filter:
-      drop-shadow(0 0 18px var(--gold-1))
-      drop-shadow(0 2px 3px rgba(0, 0, 0, 0.55));
-    transform: translateX(-50%) scale(1.18);
+    transform: translateX(-50%) scale(1.12);
+    filter: drop-shadow(0 0 14px rgba(255, 196, 0, 0.9));
   }
 }
 
@@ -948,17 +1053,39 @@ body::before {
   display: block;
 }
 
+/* Multi-layer metallic bezel, outside-in: dark edge trim, bulb ring, thick
+   gradient rim band, dark rivets, maroon pinstripe, cream bevel highlight —
+   reproduces the reference's thick layered gold frame. */
+.spinner-wheel__outer-bevel {
+  fill: none;
+  stroke: #6b4500;
+  stroke-width: 3;
+}
+
 .spinner-wheel__rim {
   fill: none;
   stroke: url(#spinnerRimGradient);
-  stroke-width: 11;
+  stroke-width: 15;
   animation: shimmer-breathe 3.6s ease-in-out infinite;
+}
+
+.spinner-wheel__rivets circle {
+  fill: #2a1800;
+  stroke: #ffe873;
+  stroke-width: 0.4;
+  opacity: 0.85;
+}
+
+.spinner-wheel__pinstripe {
+  fill: none;
+  stroke: #7a2010;
+  stroke-width: 2.5;
 }
 
 .spinner-wheel__inner-ring {
   fill: none;
-  stroke: rgba(255, 246, 214, 0.55);
-  stroke-width: 1.5;
+  stroke: rgba(255, 246, 214, 0.7);
+  stroke-width: 2;
 }
 
 .spinner-wheel__lights {
@@ -967,64 +1094,56 @@ body::before {
 
 .spinner-wheel__light {
   fill: #fff6d0;
-  filter: drop-shadow(0 0 3px rgba(255, 230, 150, 0.9));
+  stroke: #a86a00;
+  stroke-width: 0.6;
+  filter: drop-shadow(0 0 4px rgba(255, 230, 150, 0.95));
+}
+
+/* Alternating bulbs, out of phase, so lights appear to chase around the rim. */
+.spinner-wheel__light--a {
+  animation: rim-light-blink 1.6s ease-in-out infinite;
+}
+
+.spinner-wheel__light--b {
+  animation: rim-light-blink 1.6s ease-in-out infinite;
+  animation-delay: 0.8s;
+}
+
+@keyframes rim-light-blink {
+  0%,
+  100% {
+    opacity: 0.45;
+    fill: #ffc400;
+  }
+  50% {
+    opacity: 1;
+    fill: #fffbe8;
+  }
 }
 
 .spinner-wheel__base {
-  fill: #3a2000;
+  fill: #2a1800;
 }
 
 .spinner-wheel__segment {
-  stroke-width: 2;
-  fill-opacity: 0.92;
+  stroke: var(--gold-bright);
+  stroke-width: 3.5;
 }
 
-/* Vivid, distinct rainbow segment colors — a classic prize wheel, not a
-   monochrome gold treatment. */
-.spinner-wheel__segment--red {
-  fill: #e53920;
-  stroke: #8a1f10;
+/* Alternating bright gold / dark bronze, each with a strong diagonal
+   highlight-to-shadow gradient for an embossed, 3D cone-like look. */
+.spinner-wheel__segment--gold {
+  fill: url(#spinnerSegmentGoldGradient);
 }
 
-.spinner-wheel__segment--purple {
-  fill: #9c3fd4;
-  stroke: #5a1f80;
-}
-
-.spinner-wheel__segment--blue {
-  fill: #2f6fed;
-  stroke: #173f8a;
-}
-
-.spinner-wheel__segment--cyan {
-  fill: #1fc8d8;
-  stroke: #0d6f78;
-}
-
-.spinner-wheel__segment--green {
-  fill: #2fbf5a;
-  stroke: #166b30;
-}
-
-.spinner-wheel__segment--orange {
-  fill: #ff8a00;
-  stroke: #a85400;
-}
-
-.spinner-wheel__segment--pink {
-  fill: #ff5fa8;
-  stroke: #a02060;
-}
-
-.spinner-wheel__segment--yellow {
-  fill: #fff04a;
-  stroke: #b89a00;
+.spinner-wheel__segment--bronze {
+  fill: url(#spinnerSegmentBronzeGradient);
 }
 
 .spinner-wheel__segment--winner {
-  fill-opacity: 1;
   stroke: var(--gold-bright);
-  stroke-width: 4;
+  stroke-width: 6;
+  filter: brightness(1.35);
 }
 
 .spinner-wheel__segment--celebrate {
@@ -1034,23 +1153,34 @@ body::before {
 @keyframes spinner-segment-pulse {
   0%,
   100% {
-    fill-opacity: 0.8;
+    filter: brightness(1.35);
   }
   50% {
-    fill-opacity: 1;
+    filter: brightness(1.7);
   }
 }
 
-.spinner-wheel__label {
-  font-size: 27px;
-  font-weight: 800;
+.spinner-wheel__label-shadow {
+  font-size: 36px;
+  font-weight: 900;
   font-family: inherit;
-  fill: var(--cream);
+  fill: #1a0e00;
+  text-anchor: middle;
+  dominant-baseline: middle;
+  opacity: 0.6;
+}
+
+.spinner-wheel__label {
+  font-size: 36px;
+  font-weight: 900;
+  font-family: inherit;
+  fill: url(#spinnerNumberGradient);
   text-anchor: middle;
   dominant-baseline: middle;
   paint-order: stroke;
-  stroke: rgba(40, 15, 0, 0.7);
-  stroke-width: 3.5px;
+  stroke: #2a1500;
+  stroke-width: 4.5px;
+  filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.5));
 }
 
 .spinner-wheel__hub {
@@ -1059,12 +1189,12 @@ body::before {
   stroke-width: 2;
 }
 
-/* Fixed (non-rotating) premium center badge. */
-.spinner-wheel__badge {
-  fill: url(#spinnerBadgeGradient);
-  stroke: #fff6d0;
+/* Fixed (non-rotating) premium center medallion: layered gold rings, a
+   maroon pinstripe, a star emblem, laurel-leaf accents and shine. */
+.spinner-wheel__medallion-outer {
+  fill: url(#spinnerMedallionOuterGradient);
+  stroke: #6b4500;
   stroke-width: 2;
-  filter: drop-shadow(0 0 8px rgba(255, 190, 40, 0.55));
   animation: spinner-badge-glow 4.2s ease-in-out infinite;
 }
 
@@ -1074,18 +1204,69 @@ body::before {
     filter: drop-shadow(0 0 8px rgba(255, 190, 40, 0.55));
   }
   50% {
-    filter: drop-shadow(0 0 15px rgba(255, 190, 40, 0.85));
+    filter: drop-shadow(0 0 16px rgba(255, 190, 40, 0.9));
   }
 }
 
-.spinner-wheel__badge-label {
-  font-size: 13px;
-  font-weight: 800;
-  font-family: inherit;
-  letter-spacing: 1px;
-  fill: #3a1f00;
+.spinner-wheel__medallion-pinstripe {
+  fill: none;
+  stroke: #7a2010;
+  stroke-width: 1.5;
+  opacity: 0.85;
+}
+
+.spinner-wheel__medallion-ring {
+  fill: none;
+  stroke: #fff7d1;
+  stroke-width: 1.5;
+  opacity: 0.8;
+}
+
+.spinner-wheel__medallion-inner {
+  fill: url(#spinnerMedallionInnerGradient);
+  stroke: #fff7d1;
+  stroke-width: 1;
+}
+
+.spinner-wheel__medallion-leaves ellipse {
+  fill: var(--gold-main);
+  opacity: 0.65;
+}
+
+.spinner-wheel__medallion-star {
+  fill: #fff7d1;
+  stroke: #6b4500;
+  stroke-width: 1;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.4));
+}
+
+.spinner-wheel__medallion-shine {
+  fill: rgba(255, 255, 255, 0.6);
+  pointer-events: none;
+}
+
+.spinner-wheel__medallion-sparkle {
+  font-size: 11px;
+  fill: #fffbe8;
   text-anchor: middle;
   dominant-baseline: middle;
+  filter: drop-shadow(0 0 4px #ffd700);
+  animation: medallion-sparkle-twinkle 2.4s ease-in-out infinite;
+}
+
+.spinner-wheel__medallion-sparkle--b {
+  animation-delay: 1.2s;
+}
+
+@keyframes medallion-sparkle-twinkle {
+  0%,
+  70%,
+  100% {
+    opacity: 0.15;
+  }
+  85% {
+    opacity: 1;
+  }
 }
 
 /* Player Entries panel */
@@ -1451,22 +1632,43 @@ body::before {
   box-shadow: 0 0 8px var(--glow-gold);
 }
 
-/* Spin Now button: the primary jackpot-style CTA — bright red/orange
-   center, thick gold border, yellow outer glow, white/gold highlight. */
+/* Spin button: large capsule jackpot CTA sitting directly under the wheel —
+   glossy gold-to-orange interior, thick multi-layer gold border. */
 .spin-now-btn {
   position: relative;
   overflow: hidden;
-  padding: 16px;
-  font-size: 19px;
-  letter-spacing: 3px;
-  background: linear-gradient(180deg, var(--orange) 0%, var(--red-accent) 100%);
-  border: 3px solid var(--gold-bright);
-  color: var(--cream);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  max-width: 320px;
+  padding: 14px 20px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #fff7d1 0%, #ffe76a 18%, #ffc400 48%, #ff8a00 82%, #f5a400 100%);
+  border: 4px solid var(--gold-bright);
+  color: var(--dark-contrast);
   box-shadow:
-    0 0 0 3px rgba(255, 215, 0, 0.3),
+    inset 0 0 0 2px rgba(255, 255, 255, 0.5),
+    0 0 0 6px rgba(160, 90, 0, 0.25),
     0 0 26px rgba(255, 196, 0, 0.55),
-    0 8px 18px rgba(120, 30, 0, 0.4),
-    inset 0 2px 0 rgba(255, 255, 255, 0.45);
+    0 8px 18px rgba(120, 30, 0, 0.4);
+}
+
+.spin-now-btn__title {
+  font-size: 24px;
+  font-weight: 900;
+  letter-spacing: 3px;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+.spin-now-btn__subtitle {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  opacity: 0.75;
 }
 
 /* Strongest ambient effect on the page: continuous glow pulse + shine sweep. */
@@ -1478,17 +1680,17 @@ body::before {
   0%,
   100% {
     box-shadow:
-      0 0 0 3px rgba(255, 215, 0, 0.3),
+      inset 0 0 0 2px rgba(255, 255, 255, 0.5),
+      0 0 0 6px rgba(160, 90, 0, 0.25),
       0 0 26px rgba(255, 196, 0, 0.55),
-      0 8px 18px rgba(120, 30, 0, 0.4),
-      inset 0 2px 0 rgba(255, 255, 255, 0.45);
+      0 8px 18px rgba(120, 30, 0, 0.4);
   }
   50% {
     box-shadow:
-      0 0 0 4px rgba(255, 215, 0, 0.5),
+      inset 0 0 0 2px rgba(255, 255, 255, 0.7),
+      0 0 0 7px rgba(160, 90, 0, 0.3),
       0 0 44px rgba(255, 196, 0, 0.85),
-      0 8px 18px rgba(120, 30, 0, 0.4),
-      inset 0 2px 0 rgba(255, 255, 255, 0.65);
+      0 8px 18px rgba(120, 30, 0, 0.4);
   }
 }
 
@@ -1499,7 +1701,7 @@ body::before {
   left: 0;
   width: 30%;
   height: 100%;
-  background: linear-gradient(120deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+  background: linear-gradient(120deg, transparent, rgba(255, 255, 255, 0.4), transparent);
   transform: translateX(-250%) skewX(-20deg);
   pointer-events: none;
 }
@@ -1519,8 +1721,43 @@ body::before {
   }
 }
 
+/* Occasional sparkle blip. */
+.spin-now-btn::after {
+  content: "✦";
+  position: absolute;
+  top: 8px;
+  right: 26px;
+  font-size: 12px;
+  color: #fff;
+  text-shadow: 0 0 6px #fff;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.spin-now-btn:not(:disabled)::after {
+  animation: spin-btn-sparkle 3.2s ease-in-out infinite;
+}
+
+@keyframes spin-btn-sparkle {
+  0%,
+  80%,
+  100% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  90% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
 .spin-now-btn:hover:not(:disabled) {
   filter: brightness(1.15);
+}
+
+.spin-now-btn:active:not(:disabled) {
+  transform: scale(0.97) translateY(2px);
+  filter: brightness(0.95);
 }
 
 .spin-error {
@@ -1616,4 +1853,367 @@ body::before {
 .history-panel__body {
   display: flex;
   flex-direction: column;
+}
+
+.history-panel__row--horse {
+  grid-template-columns: 0.5fr 1fr 1fr 1fr;
+}
+
+.number-selector--horses {
+  grid-template-columns: repeat(6, 40px);
+}
+
+/* ================= Horse Racing page ================= */
+
+.horse-race-page {
+  position: relative;
+  height: 100vh;
+  width: 100vw;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  padding: 20px 40px;
+  gap: 16px;
+}
+
+.horse-race-page__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.horse-race-page__header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.horse-race-page__title {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: 4px;
+  text-transform: uppercase;
+}
+
+.horse-race-page__body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  gap: 28px;
+}
+
+/* While a race is running, the betting panel/entries/timer are hidden and
+   the track becomes the only column, filling the full page width. */
+.horse-race-page__body--racing {
+  grid-template-columns: 1fr;
+}
+
+.horse-race-left {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 0;
+}
+
+.horse-race-right {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 14px;
+  min-height: 0;
+}
+
+/* Race track: a glossy gold-framed panel with 6 horizontal lanes. Each
+   lane's horse sits inside `.race-horse-mover`, which carries nothing but
+   `transform: translateX(...)` so a later sprint can animate it in place
+   without touching this markup/layout. */
+.race-track {
+  width: 100%;
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+}
+
+.race-track__lanes {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background:
+    repeating-linear-gradient(
+      -35deg,
+      rgba(255, 255, 255, 0.05) 0 10px,
+      transparent 10px 20px
+    ),
+    linear-gradient(180deg, rgba(180, 110, 0, 0.06), rgba(180, 110, 0, 0.02));
+  border-radius: 6px;
+}
+
+.race-lane {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 58px;
+  border-bottom: 1px solid rgba(120, 70, 0, 0.22);
+}
+
+.race-lane:nth-child(even) {
+  background: rgba(120, 70, 0, 0.05);
+}
+
+.race-lane:last-child {
+  border-bottom: none;
+}
+
+.race-lane__badge {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: linear-gradient(180deg, var(--gold-light), var(--gold-main));
+  border: 1.5px solid var(--gold-bright);
+  color: var(--dark-contrast);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.race-lane__path {
+  position: relative;
+  flex: 1;
+  height: 100%;
+}
+
+.race-horse-mover {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 64px;
+  height: 100%;
+  z-index: 1;
+}
+
+.race-horse {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.race-horse__img {
+  position: relative;
+  z-index: 1;
+  width: 64px;
+  height: 48px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Soft contact shadow grounding the horse to the lane; moves with it since
+   it lives inside the same translated mover. */
+.race-horse__shadow {
+  position: absolute;
+  z-index: 0;
+  bottom: 4px;
+  left: 50%;
+  width: 46px;
+  height: 10px;
+  transform: translateX(-50%);
+  background: radial-gradient(ellipse at center, rgba(30, 15, 0, 0.4), transparent 72%);
+  border-radius: 50%;
+}
+
+/* Fullscreen race view: bigger lanes/horses filling the whole page width
+   while a race is in progress (betting panel hidden — see
+   .horse-race-page__body--racing). Sized to still fit the 1366x768 minimum
+   target without vertical overflow. Pixel widths here must stay in sync
+   with HORSE_WIDTH_PX_FULLSCREEN in RaceTrack.tsx. */
+.race-track--fullscreen .race-lane {
+  height: 90px;
+  gap: 14px;
+}
+
+.race-track--fullscreen .race-lane__badge {
+  width: 34px;
+  height: 34px;
+  font-size: 16px;
+}
+
+.race-track--fullscreen .race-horse-mover {
+  width: 96px;
+}
+
+.race-track--fullscreen .race-horse__img {
+  width: 96px;
+  height: 72px;
+}
+
+.race-track--fullscreen .race-horse__shadow {
+  width: 68px;
+  height: 14px;
+  bottom: 6px;
+}
+
+.race-track--fullscreen .race-track__start-line {
+  left: 48px;
+}
+
+.race-track__start-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  /* Aligns with the lane path's left edge (badge width 26px + 12px gap),
+     matching where `.race-horse-mover` actually starts at 0% progress. */
+  left: 38px;
+  width: 3px;
+  background: linear-gradient(180deg, var(--gold-bright), var(--gold-main));
+  border-radius: 2px;
+  opacity: 0.6;
+}
+
+.race-track__start-line span {
+  position: absolute;
+  top: -20px;
+  left: 0;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: var(--gold-deep);
+  white-space: nowrap;
+}
+
+.race-track__finish-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 8px;
+  width: 8px;
+  background: repeating-linear-gradient(
+    45deg,
+    var(--dark-contrast) 0 6px,
+    var(--cream) 6px 12px
+  );
+  border-radius: 2px;
+  box-shadow: 0 0 10px rgba(255, 190, 40, 0.4);
+}
+
+.race-track__finish-line span {
+  position: absolute;
+  top: -20px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: var(--red-accent);
+  white-space: nowrap;
+  text-shadow: 0 0 6px rgba(229, 57, 32, 0.5);
+}
+
+/* Winner celebration: brief highlight on the winning horse, a finish-line
+   flash, and a handful of small sparkles — all short-lived CSS-only effects
+   that settle back to the static track after ~2-4s. */
+.race-horse-mover--winner .race-horse {
+  animation: race-horse-glow 0.75s ease-in-out 4;
+}
+
+@keyframes race-horse-glow {
+  0%,
+  100% {
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45)) drop-shadow(0 0 2px transparent);
+    transform: scale(1);
+  }
+  50% {
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45)) drop-shadow(0 0 10px var(--glow-gold));
+    transform: scale(1.18);
+  }
+}
+
+.race-track__finish-line--flash {
+  animation: race-finish-flash 0.6s ease-in-out 3;
+}
+
+@keyframes race-finish-flash {
+  0%,
+  100% {
+    box-shadow: 0 0 10px rgba(255, 190, 40, 0.4);
+  }
+  50% {
+    box-shadow:
+      0 0 26px rgba(255, 215, 0, 0.85),
+      0 0 44px rgba(255, 190, 40, 0.5);
+  }
+}
+
+.race-sparkles {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 44px;
+  height: 100%;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.race-sparkle {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff7d1, var(--gold-bright) 60%, transparent 100%);
+  box-shadow: 0 0 6px var(--glow-gold);
+  animation: race-sparkle-pop 0.9s ease-out forwards;
+}
+
+.race-sparkle--1 {
+  top: 10%;
+  left: 50%;
+  animation-delay: 0s;
+}
+
+.race-sparkle--2 {
+  top: 50%;
+  left: 90%;
+  animation-delay: 0.1s;
+}
+
+.race-sparkle--3 {
+  top: 80%;
+  left: 30%;
+  animation-delay: 0.2s;
+}
+
+.race-sparkle--4 {
+  top: 30%;
+  left: 10%;
+  animation-delay: 0.05s;
+}
+
+@keyframes race-sparkle-pop {
+  0% {
+    opacity: 1;
+    transform: scale(0.6) translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.4) translateY(-18px);
+  }
+}
+
+/* Brief full-page flash reused for the Horse Racing winner celebration. */
+.horse-race-flash {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(circle, rgba(255, 215, 0, 0.25), transparent 70%);
+  pointer-events: none;
+  z-index: 50;
+  animation: spinner-flash-pulse 0.6s ease-out forwards;
 }

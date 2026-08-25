@@ -1,5 +1,15 @@
-import { app, BrowserWindow } from "electron";
+import { app, BrowserWindow, ipcMain } from "electron";
 import path from "path";
+import {
+  initDatabase,
+  closeDatabase,
+  saveRoundHistory,
+  getRecentRoundHistory,
+  clearRoundHistory,
+  getSetting,
+  setSetting,
+  type RoundHistoryRecord,
+} from "./database";
 
 const isDev = process.env.NODE_ENV === "development";
 
@@ -26,7 +36,25 @@ function createWindow(): void {
   }
 }
 
+// Narrow, purpose-specific IPC channels only — the renderer never gets
+// direct access to Node/SQLite (see preload.ts).
+function registerIpcHandlers(): void {
+  ipcMain.handle("db:saveRoundHistory", (_event, record: RoundHistoryRecord) => saveRoundHistory(record));
+
+  ipcMain.handle("db:getRecentRoundHistory", (_event, gameType: string, limit: number) =>
+    getRecentRoundHistory(gameType, limit),
+  );
+
+  ipcMain.handle("db:clearRoundHistory", (_event, gameType: string) => clearRoundHistory(gameType));
+
+  ipcMain.handle("db:getSetting", (_event, key: string) => getSetting(key));
+
+  ipcMain.handle("db:setSetting", (_event, key: string, value: string) => setSetting(key, value));
+}
+
 app.whenReady().then(() => {
+  initDatabase();
+  registerIpcHandlers();
   createWindow();
 
   app.on("activate", () => {
@@ -34,6 +62,10 @@ app.whenReady().then(() => {
       createWindow();
     }
   });
+});
+
+app.on("before-quit", () => {
+  closeDatabase();
 });
 
 app.on("window-all-closed", () => {

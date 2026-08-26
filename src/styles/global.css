@@ -2068,6 +2068,10 @@ body::before {
   grid-template-columns: repeat(5, 40px);
 }
 
+.number-selector--cards {
+  grid-template-columns: repeat(5, 40px);
+}
+
 /* ================= Horse Racing page ================= */
 
 .horse-race-page {
@@ -2526,4 +2530,263 @@ body::before {
     opacity: 0;
     transform: scale(1.12);
   }
+}
+
+/* ================= Lucky Card page ================= */
+
+.lucky-card-page {
+  position: relative;
+  height: 100vh;
+  width: 100vw;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  padding: 20px 40px;
+  gap: 16px;
+}
+
+.lucky-card-page__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.lucky-card-page__header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.lucky-card-page__title {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: 4px;
+  text-transform: uppercase;
+}
+
+.lucky-card-page__body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  gap: 28px;
+}
+
+.lucky-card-left {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 0;
+}
+
+.lucky-card-right {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 14px;
+  min-height: 0;
+}
+
+/* Face-down card board: a glossy gold-framed panel holding 10 large cards.
+   Each card's `.lucky-card__inner` is a ready-made 3D flip scaffold (front +
+   back faces, `transform-style: preserve-3d`) so a later sprint can
+   shuffle/flip/reveal it purely via `transform`, without touching markup. */
+.lucky-card-table {
+  width: 100%;
+  padding: 20px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lucky-card-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 16px;
+}
+
+.lucky-card {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+  perspective: 800px;
+}
+
+.lucky-card:disabled {
+  cursor: not-allowed;
+}
+
+.lucky-card__inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 10px;
+  transform-style: preserve-3d;
+  transition: transform 0.15s ease;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
+}
+
+.lucky-card:not(:disabled):hover .lucky-card__inner {
+  transform: translateY(-3px);
+}
+
+.lucky-card--selected .lucky-card__inner {
+  box-shadow:
+    0 0 0 3px var(--gold-bright),
+    0 0 22px rgba(255, 196, 0, 0.75),
+    0 4px 10px rgba(0, 0, 0, 0.45);
+}
+
+/* Winning card: clearly highlighted once revealed, sitting above its
+   dimmed, still-face-down neighbors. */
+.lucky-card--winner {
+  z-index: 2;
+}
+
+.lucky-card--winner .lucky-card__inner {
+  box-shadow:
+    0 0 0 3px var(--gold-bright),
+    0 0 30px rgba(255, 196, 0, 0.85),
+    0 6px 14px rgba(0, 0, 0, 0.5);
+}
+
+.lucky-card--dimmed .lucky-card__inner {
+  opacity: 0.5;
+  filter: grayscale(0.3) brightness(0.85);
+}
+
+.lucky-card__face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  border-radius: 10px;
+  backface-visibility: hidden;
+}
+
+.lucky-card__face--back {
+  padding: 8px;
+  background:
+    repeating-linear-gradient(
+      45deg,
+      rgba(255, 255, 255, 0.06) 0 6px,
+      transparent 6px 12px
+    ),
+    linear-gradient(160deg, var(--red-accent) 0%, #7a0d0d 55%, #3a0505 100%);
+  border: 2px solid var(--gold-bright);
+}
+
+.lucky-card__suit {
+  font-size: 16px;
+  color: var(--gold-bright);
+  text-shadow: 0 0 6px rgba(255, 196, 0, 0.6);
+}
+
+.lucky-card__suit--bottom {
+  transform: rotate(180deg);
+}
+
+.lucky-card__number {
+  font-size: clamp(22px, 3vw, 34px);
+  font-weight: 900;
+  color: var(--cream);
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.6);
+}
+
+.lucky-card__face--front {
+  background: linear-gradient(160deg, var(--gold-light) 0%, var(--gold-main) 100%);
+  border: 2px solid var(--gold-bright);
+  transform: rotateY(180deg);
+  align-items: center;
+  justify-content: center;
+}
+
+.lucky-card__front-number {
+  font-size: clamp(30px, 4vw, 46px);
+  font-weight: 900;
+  color: var(--dark-contrast);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+/* Winner celebration: a brief pulsing glow plus a handful of small sparkles
+   on the revealed card — short-lived CSS-only effects that settle back to
+   the card's static highlight (already flipped/glowing) after ~2-4s. */
+.lucky-card--celebrating .lucky-card__inner {
+  animation: lucky-card-glow 0.75s ease-in-out 4;
+}
+
+@keyframes lucky-card-glow {
+  0%,
+  100% {
+    transform: rotateY(180deg) scale(1);
+    box-shadow:
+      0 0 0 3px var(--gold-bright),
+      0 0 24px rgba(255, 196, 0, 0.7),
+      0 4px 10px rgba(0, 0, 0, 0.45);
+  }
+  50% {
+    transform: rotateY(180deg) scale(1.06);
+    box-shadow:
+      0 0 0 4px var(--gold-bright),
+      0 0 42px rgba(255, 196, 0, 0.95),
+      0 4px 10px rgba(0, 0, 0, 0.45);
+  }
+}
+
+.lucky-card-sparkles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.lucky-card-sparkle {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff7d1, var(--gold-bright) 60%, transparent 100%);
+  box-shadow: 0 0 6px var(--glow-gold);
+  animation: race-sparkle-pop 0.9s ease-out forwards;
+}
+
+.lucky-card-sparkle--1 {
+  top: 15%;
+  left: 50%;
+  animation-delay: 0s;
+}
+
+.lucky-card-sparkle--2 {
+  top: 50%;
+  left: 85%;
+  animation-delay: 0.1s;
+}
+
+.lucky-card-sparkle--3 {
+  top: 80%;
+  left: 25%;
+  animation-delay: 0.2s;
+}
+
+.lucky-card-sparkle--4 {
+  top: 35%;
+  left: 12%;
+  animation-delay: 0.05s;
+}
+
+/* Brief full-page flash reused for the Lucky Card winner celebration. */
+.lucky-card-flash {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(circle, rgba(255, 215, 0, 0.25), transparent 70%);
+  pointer-events: none;
+  z-index: 50;
+  animation: spinner-flash-pulse 0.6s ease-out forwards;
 }

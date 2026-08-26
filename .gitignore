@@ -1,5 +1,22 @@
 node_modules
 dist
 dist-electron
+release
 *.log
 .DS_Store
+
+# License signing key + generated license files must never be committed —
+# see tools/license-generator/.
+tools/license-generator/keys/
+private-key.pem
+*.private.pem
+tools/license-generator/output/
+*.license
+
+# Windows code-signing certificate/secrets must never be committed either —
+# see RELEASE_CHECKLIST.md.
+*.pfx
+*.p12
+*.cer
+*.key
+certificates/

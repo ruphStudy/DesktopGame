@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import GlowText from "../../components/GlowText";
 import NeonButton from "../../components/NeonButton";
@@ -8,9 +9,27 @@ import {
   LuckyCardIcon,
   LockedGameIcon,
 } from "../../components/GameIcons";
+import { useLicense, EXPIRY_WARNING_DAYS } from "../../app/LicenseContext";
+import { getMachineIdInfo } from "../Login/licenseClient";
 
 function Home() {
   const navigate = useNavigate();
+  const { state, canAccessGame } = useLicense();
+  const [machineIdDisplay, setMachineIdDisplay] = useState<string | null>(null);
+
+  const spinnerLocked = !canAccessGame("SPINNER");
+  const horseRacingLocked = !canAccessGame("HORSE_RACING");
+  const luckyCardLocked = !canAccessGame("LUCKY_CARD");
+
+  useEffect(() => {
+    let cancelled = false;
+    getMachineIdInfo().then((info) => {
+      if (!cancelled) setMachineIdDisplay(info?.display ?? null);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   return (
     <div className="home">
@@ -33,6 +52,25 @@ function Home() {
           </GlowText>
           <p className="home__subtitle">Choose Your Game</p>
         </div>
+
+        {(machineIdDisplay || state.status === "valid") && (
+          <div className="home__license-info">
+            {machineIdDisplay && <span>Machine ID: {machineIdDisplay}</span>}
+            {state.status === "valid" && (
+              <>
+                <span>Plan: {state.plan}</span>
+                <span>Valid Until: {new Date(state.expiresAt).toLocaleDateString()}</span>
+                <span>Games: {state.games.length}</span>
+                {state.daysUntilExpiry <= EXPIRY_WARNING_DAYS && (
+                  <span className="home__license-warning">
+                    Expires in {Math.max(state.daysUntilExpiry, 0)} day{state.daysUntilExpiry === 1 ? "" : "s"}.
+                  </span>
+                )}
+              </>
+            )}
+          </div>
+        )}
+
         <div className="home__header-actions">
           <NeonButton color="gold" className="home__action-btn" onClick={() => navigate("/settings")}>
             Settings
@@ -49,6 +87,8 @@ function Home() {
           subtitle="Spin • Select • Win Points"
           color="blue"
           icon={<SpinnerWheelIcon />}
+          disabled={spinnerLocked}
+          badge={spinnerLocked ? "Locked" : undefined}
           onClick={() => navigate("/games/spinner")}
         />
         <GameCard
@@ -56,6 +96,8 @@ function Home() {
           subtitle="Race • Cheer • Win Points"
           color="purple"
           icon={<HorseRacingIcon />}
+          disabled={horseRacingLocked}
+          badge={horseRacingLocked ? "Locked" : undefined}
           onClick={() => navigate("/games/horse-racing")}
         />
         <GameCard
@@ -63,6 +105,8 @@ function Home() {
           subtitle="Pick • Reveal • Win Points"
           color="pink"
           icon={<LuckyCardIcon />}
+          disabled={luckyCardLocked}
+          badge={luckyCardLocked ? "Locked" : undefined}
           onClick={() => navigate("/games/lucky-card")}
         />
         <GameCard

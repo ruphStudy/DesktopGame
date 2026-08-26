@@ -141,6 +141,91 @@ body::before {
   width: 380px;
 }
 
+.activation-panel {
+  width: 440px;
+}
+
+.activation-title {
+  font-size: 26px;
+  text-align: center;
+  letter-spacing: 2px;
+}
+
+.activation-field {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+
+.activation-machine-id-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.activation-machine-id {
+  padding: 8px 14px;
+  font-family: "Courier New", monospace;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: var(--gold-bright);
+  background-color: rgba(50, 26, 0, 0.55);
+  border: 1px solid var(--border-gold);
+  border-radius: 4px;
+}
+
+.activation-copy-btn {
+  padding: 6px 12px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  font-family: inherit;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--border-gold);
+  border-radius: 4px;
+  color: var(--cream);
+  cursor: pointer;
+  transition: box-shadow 0.15s ease;
+}
+
+.activation-copy-btn:hover {
+  box-shadow: 0 0 8px var(--glow-gold);
+}
+
+.activation-status {
+  font-size: 13px;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.activation-status--valid {
+  color: var(--gold-bright);
+  font-weight: 700;
+}
+
+.activation-status-detail {
+  font-size: 12px;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.activation-details {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 12px;
+  font-size: 11px;
+  color: var(--text-muted);
+  background-color: rgba(50, 26, 0, 0.4);
+  border: 1px solid var(--border-gold);
+  border-radius: 4px;
+}
+
 .settings-panel {
   display: flex;
   flex-direction: column;
@@ -376,6 +461,21 @@ body::before {
   box-shadow: none;
 }
 
+.game-card__badge {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  padding: 3px 9px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--dark-contrast);
+  background: linear-gradient(180deg, var(--gold-light), var(--gold-main));
+  border: 1px solid var(--gold-bright);
+  border-radius: 10px;
+}
+
 .game-card__icon {
   color: var(--glow);
   width: 60px;
@@ -565,6 +665,23 @@ body::before {
 .home__header-actions {
   display: flex;
   gap: 12px;
+}
+
+.home__license-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 14px;
+  font-size: 11px;
+  color: var(--text-muted);
+  background-color: rgba(50, 26, 0, 0.35);
+  border: 1px solid var(--border-gold);
+  border-radius: 6px;
+}
+
+.home__license-warning {
+  color: var(--red-accent);
+  font-weight: 700;
 }
 
 .home__action-btn {

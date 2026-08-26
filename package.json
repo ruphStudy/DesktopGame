@@ -8,6 +8,8 @@
     "dev": "concurrently -k \"vite\" \"npm:dev:electron\"",
     "dev:electron": "wait-on tcp:5173 && tsc -p electron/tsconfig.json && cross-env NODE_ENV=development electron dist-electron/main.js",
     "build": "tsc -p tsconfig.json && vite build && tsc -p electron/tsconfig.json",
+    "build:win": "npm run build && electron-builder --win --x64",
+    "release:win": "npm run build && electron-builder --win --x64 --publish=never",
     "start": "electron dist-electron/main.js"
   },
   "devDependencies": {
@@ -18,6 +20,7 @@
     "concurrently": "^8.2.2",
     "cross-env": "^7.0.3",
     "electron": "^43.4.1",
+    "electron-builder": "^24.13.3",
     "typescript": "^5.5.4",
     "vite": "^5.4.1",
     "wait-on": "^7.2.0"
@@ -26,5 +29,43 @@
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^6.30.6"
+  },
+  "build": {
+    "appId": "com.gamezone.desktop",
+    "productName": "Game Zone",
+    "asar": true,
+    "forceCodeSigning": false,
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*",
+      "package.json",
+      "!tools/**/*",
+      "!**/*.license",
+      "!**/private-key.pem",
+      "!**/*.private.pem",
+      "!**/keys/**/*"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Game Zone",
+      "artifactName": "GameZone-Setup-${version}.exe"
+    }
   }
 }

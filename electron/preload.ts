@@ -13,4 +13,10 @@ contextBridge.exposeInMainWorld("api", {
     get: (key: string) => ipcRenderer.invoke("db:getSetting", key),
     set: (key: string, value: string) => ipcRenderer.invoke("db:setSetting", key, value),
   },
+  license: {
+    getMachineId: () => ipcRenderer.invoke("license:getMachineId"),
+    getStatus: () => ipcRenderer.invoke("license:getStatus"),
+    selectFile: () => ipcRenderer.invoke("license:selectFile"),
+    import: (filePath: string) => ipcRenderer.invoke("license:import", filePath),
+  },
 });

@@ -1,0 +1,11 @@
+{
+  "name": "license-generator",
+  "private": true,
+  "description": "Internal-only offline license signing tool. Not part of the Game Zone customer app — never imported/bundled from src/ or electron/.",
+  "version": "1.0.0",
+  "main": "generate.js",
+  "scripts": {
+    "keygen": "node keygen.js",
+    "generate": "node generate.js"
+  }
+}

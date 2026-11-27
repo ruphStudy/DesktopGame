@@ -1,4 +1,5 @@
 import type { PoolClient } from "../db/pool.js";
+import { isWarmupComplete, type WarmupThresholds } from "./metrics.js";
 
 // Machine-wise accounting. Keyed by machine only: never reads or writes player
 // wallets (architecture §6.4). Called by settlement (Sprint 3+) inside the
@@ -47,7 +48,7 @@ export async function lockMachineAccount(tx: PoolClient, machineId: string): Pro
 export async function recordMachineRound(
   tx: PoolClient,
   entry: MachineRoundEntry,
-  warmupRounds: number,
+  warmup: WarmupThresholds,
 ): Promise<MachineAccount> {
   if (!Number.isInteger(entry.bet) || !Number.isInteger(entry.won) || entry.bet < 0 || entry.won < 0) {
     throw new Error("bet and won must be non-negative integers");
@@ -78,7 +79,9 @@ export async function recordMachineRound(
     [entry.machineId, entry.accountDay, acct.cumBet, acct.cumWon, entry.bet, entry.won, counted, cumBet, cumWon],
   );
 
-  const warmupDone = acct.warmupCompletedAt === null && roundsWithBets >= warmupRounds;
+  // Set once; never cleared, so warm-up does not restart (daily, after inactivity or reconnect).
+  const warmupDone =
+    acct.warmupCompletedAt === null && isWarmupComplete({ roundsWithBets, cumBet, warmupCompletedAt: null }, warmup);
   await tx.query(
     `UPDATE machine_accounts
         SET cum_bet = $2, cum_won = $3, rounds_with_bets = $4, last_round_id = $5,

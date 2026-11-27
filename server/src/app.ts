@@ -2,6 +2,7 @@ import cookie from "@fastify/cookie";
 import Fastify, { type FastifyInstance } from "fastify";
 import { registerDashboardRoutes } from "./api/dashboardRoutes.js";
 import { registerHealthRoutes } from "./api/health.js";
+import { registerReportRoutes } from "./api/reportRoutes.js";
 import { registerTerminalRoutes } from "./api/terminalRoutes.js";
 import { TerminalTokens } from "./auth/terminalTokens.js";
 import type { Pool } from "./db/pool.js";
@@ -41,6 +42,7 @@ export async function buildApp(env: Env, pool: Pool, resolution?: RoundResolutio
   registerHealthRoutes(app, pool, new Date());
   registerTerminalRoutes(app, { pool, tokens, hub: realtime.hub, playerIdleMinutes: env.PLAYER_IDLE_MINUTES });
   registerDashboardRoutes(app, { pool, hub: realtime.hub, cookieSecure: env.COOKIE_SECURE ?? env.APP_ENV === "production" });
+  registerReportRoutes(app, pool);
 
   // Result resolution arrives in Sprint 6; until then rounds wait in RESOLVING (nothing fabricated).
   const scheduler = new RoundScheduler(pool, resolution ?? PENDING_RESOLUTION, realtime.roundListener, app.log);

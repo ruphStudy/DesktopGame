@@ -13,6 +13,8 @@ export const PayoutConfigSchema = z
     acceptableBand: band,
     warmup: z.object({
       rounds: z.number().int().min(0),
+      // Absent in config versions published before Sprint 5 → 0 (rounds-only warm-up).
+      minBetVolume: z.number().int().min(0).default(0),
       weight: z.number().min(0).max(1),
     }),
     timing: z.object({

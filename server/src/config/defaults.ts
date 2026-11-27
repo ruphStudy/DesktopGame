@@ -9,8 +9,9 @@ export interface PayoutConfig {
   preferredBand: { min: number; max: number };
   acceptableBand: { min: number; max: number };
   warmup: {
-    rounds: number; // settled rounds with bets before full control applies
-    weight: number; // cost weight during warm-up (0..1)
+    rounds: number; // settled rounds with bets on the machine
+    minBetVolume: number; // cumulative bid points on the machine
+    weight: number; // cost weight during warm-up (0..1), used by Sprint 6
   };
   timing: {
     roundSeconds: number;
@@ -27,7 +28,8 @@ export const DEFAULT_PAYOUT_CONFIG: PayoutConfig = {
   targetPayoutPct: 70,
   preferredBand: { min: 65, max: 75 },
   acceptableBand: { min: 60, max: 80 },
-  warmup: { rounds: 300, weight: 0.5 },
+  // Warm-up ends when BOTH thresholds are met, once per machine (never restarts).
+  warmup: { rounds: 300, minBetVolume: 10000, weight: 0.5 },
   timing: {
     roundSeconds: 900,
     lockMs: 5000,

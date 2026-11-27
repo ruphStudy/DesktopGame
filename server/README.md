@@ -44,6 +44,8 @@ Compiled run: `npm run build && npm start`. Typecheck: `npm run typecheck`.
 | `GET /players`, `POST /players`, `PATCH /players/:id` | admin / operator (own) | Players: create, rename, deactivate, reset PIN, unlock |
 | `POST /players/:id/grants` | admin / operator (own) | Grant virtual points `{amount, note?, idempotencyKey?}` |
 | `GET /rounds/current` | terminal token | Shared round snapshot + server time |
+| `GET /reports/machines`, `GET /reports/machines/:id/periods` | admin / operator (own) | Cumulative + warm-up + band; day/week/month with carry-forward |
+| `GET /reports/summary`, `GET /analysis/rounds/:id` | admin | All-machine summary; outcome projection for a round (read-only) |
 
 Terminal token: `Authorization: Bearer <token>`. Player session: header `X-Player-Session: <sessionToken>`. Dashboard: httpOnly `gz_session` cookie.
 

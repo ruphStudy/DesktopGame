@@ -28,6 +28,32 @@ export async function ensureDefaultConfig(pool: Pool): Promise<void> {
     );
     await audit(tx, "config.seed", "payout_config", "1", null, config);
   });
+  await upgradeActiveConfig(pool);
+}
+
+/**
+ * If the active version predates current config keys (warm-up `minBetVolume`, `resultEngine`),
+ * publishes a NEW version with those keys filled from approved defaults (history is kept;
+ * rules text is regenerated to match). Idempotent. Returns the new version, or null.
+ */
+export async function upgradeActiveConfig(pool: Pool): Promise<number | null> {
+  const { rows } = await pool.query("SELECT version, config FROM payout_config WHERE is_active");
+  if (!rows[0]) return null;
+  const raw = rows[0].config as Record<string, any>;
+  const missingVolume = raw.warmup?.minBetVolume === undefined;
+  const missingEngine = raw.resultEngine === undefined;
+  if (!missingVolume && !missingEngine) return null;
+  const merged = parsePayoutConfig({
+    ...raw,
+    resultEngine: raw.resultEngine ?? DEFAULT_PAYOUT_CONFIG.resultEngine,
+    warmup: { ...raw.warmup, minBetVolume: raw.warmup?.minBetVolume ?? DEFAULT_PAYOUT_CONFIG.warmup.minBetVolume },
+  });
+  const v = await publishConfigVersion(pool, {
+    config: merged,
+    actorUserId: null,
+    note: `Upgrade of v${rows[0].version}: warm-up volume threshold and result engine`,
+  });
+  return v.version;
 }
 
 export async function getActiveConfig(db: Pool | PoolClient): Promise<ActiveConfig | null> {

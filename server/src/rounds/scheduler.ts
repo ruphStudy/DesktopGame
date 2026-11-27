@@ -1,5 +1,6 @@
 import type { RoundPhase } from "../../../shared/protocol/index.js";
 import { getActiveConfig } from "../config/service.js";
+import { generateSeed, seedCommitment } from "../engine/result.js";
 import type { Pool, PoolClient } from "../db/pool.js";
 import { withTransaction } from "../db/tx.js";
 import { ROUND_COLUMNS, getConfigVersion, getLiveRound, toRoundRow, type RoundRow } from "./repo.js";
@@ -181,14 +182,18 @@ export class RoundScheduler {
     if (!active) throw new Error("no active payout config");
     const { roundSeconds, lockMs } = active.config.timing;
     // ON CONFLICT: the one-live-round unique index makes duplicate creation impossible.
+    // Commit-reveal: the secret seed is drawn now and only its SHA-256 commitment is public.
+    const seed = generateSeed();
     const { rows } = await tx.query(
-      `INSERT INTO rounds (phase, config_version, rule_version, opens_at, locks_at, resolves_at)
+      `INSERT INTO rounds (phase, config_version, rule_version, opens_at, locks_at, resolves_at, seed_commitment)
        VALUES ('OPEN', $1, $2, now(),
                now() + make_interval(secs => $3),
-               now() + make_interval(secs => $3) + make_interval(secs => $4::float8 / 1000))
+               now() + make_interval(secs => $3) + make_interval(secs => $4::float8 / 1000), $5)
        ON CONFLICT DO NOTHING RETURNING ${ROUND_COLUMNS}`,
-      [active.version, active.ruleVersion, roundSeconds, lockMs],
+      [active.version, active.ruleVersion, roundSeconds, lockMs, seedCommitment(seed)],
     );
-    return rows[0] ? { round: toRoundRow(rows[0]), previous: null } : null;
+    if (!rows[0]) return null;
+    await tx.query("INSERT INTO round_seeds (round_id, server_seed) VALUES ($1, $2)", [rows[0].id, seed]);
+    return { round: toRoundRow(rows[0]), previous: null };
   }
 }

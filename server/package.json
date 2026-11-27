@@ -14,7 +14,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "migrate": "tsx src/db/migrate.ts",
     "migrate:sim": "tsx src/db/migrate.ts --sim",
-    "admin:create": "tsx src/cli/createAdmin.ts"
+    "admin:create": "tsx src/cli/createAdmin.ts",
+    "config:engine": "tsx src/cli/publishConfig.ts"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.5",

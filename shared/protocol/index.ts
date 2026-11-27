@@ -19,6 +19,7 @@ export interface RoundSnapshot {
   spinEndsAt: number | null;
   settledAt: number | null;
   winningNumber: number | null; // null until SPINNING
+  seedCommitment: string | null; // SHA-256 of the round's secret seed, published at open (fairness check)
   configVersion: number;
   ruleVersion: number;
 }

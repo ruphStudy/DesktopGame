@@ -44,6 +44,8 @@ Compiled run: `npm run build && npm start`. Typecheck: `npm run typecheck`.
 | `GET /players`, `POST /players`, `PATCH /players/:id` | admin / operator (own) | Players: create, rename, deactivate, reset PIN, unlock |
 | `POST /players/:id/grants` | admin / operator (own) | Grant virtual points `{amount, note?, idempotencyKey?}` |
 | `GET /rounds/current` | terminal token | Shared round snapshot + server time |
+| `GET /rounds/:id/verification` | public | Settled round: seed, commitment, engine, costs/input (strategy mode), recomputed number |
+| `GET /spinner/rules` | public | Active published rules, version and result mode |
 | `GET /reports/machines`, `GET /reports/machines/:id/periods` | admin / operator (own) | Cumulative + warm-up + band; day/week/month with carry-forward |
 | `GET /reports/summary`, `GET /analysis/rounds/:id` | admin | All-machine summary; outcome projection for a round (read-only) |
 
@@ -56,7 +58,7 @@ Terminal token: `Authorization: Bearer <token>`. Player session: header `X-Playe
 | `/terminal` | `auth: { token }` (terminal JWT) | C→S (ack): `clock:ping`, `state:sync`, `auth:refresh`, `player:attach`, `player:detach`, `bet:place`, `bet:cancel`, `bet:clear`, `bet:status`. S→C: `round:state`, `round:opened`, `round:locked`, `round:result`, `wallet:balance`, `session:ended`, `auth:expired`, `terminal:disabled`, `connection:replaced` |
 | `/dashboard` | `gz_session` cookie | S→C: `machine:status` (admin: all; operator: own machines), `round:state` |
 
-Rounds: one shared server round (OPEN 900 s → LOCKED 5 s → RESOLVING → SPINNING → SETTLED), single scheduler via advisory lock. Until Sprint 6 adds result resolution, rounds wait in RESOLVING. See `docs/sprint-04-rounds-bidding.md`.
+Rounds: one shared server round (OPEN 900 s → LOCKED 5 s → RESOLVING → SPINNING → SETTLED), single scheduler via advisory lock. Results: disclosed strategy mode `TARGET_BALANCED_V1` (default) or random mode `UNIFORM_RANDOM_V1`, commit-reveal seed, atomic settlement; switch with `npm run config:engine -- <MODE> [--sim]` (`docs/sprint-06-result-settlement.md`). S→C also `round:settled`, `history:update`.
 
 Heartbeat = Socket.IO ping/pong every 10 s; `last_seen_at` flushed every 30 s; expired tokens are disconnected unless renewed with `auth:refresh`. One live socket per machine (a newer one replaces the older).
 

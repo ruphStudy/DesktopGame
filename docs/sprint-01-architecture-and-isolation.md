@@ -70,6 +70,8 @@ Regression guard: Horse Race and Lucky Card build and behave identically; their 
 Clients never generate results; they animate to the server number using a server-time offset. Disconnected terminals show an overlay, betting is disabled, and state resyncs on reconnect.
 
 ### 4.2 Result selection (bid-dependent, disclosed)
+
+> **Status (Sprint 6 revision):** implemented as engine **`TARGET_BALANCED_V1`** (default, approved strategy mode, `server/src/engine/result.ts`), with an exact published cost formula, commit-reveal tie-breaking and public verification. `UNIFORM_RANDOM_V1` stays as a separate supported mode. Exact specification and remaining differences: `docs/sprint-06-result-settlement.md`.
 Runs once per round in `RESOLVING`, after bets are locked.
 1. For each candidate number `n` in 1–10, compute each machine's projected payout ratio after this round:
    `ratio_m(n) = (cumWon_m + 9 × bet_m[n]) / (cumBet_m + roundBet_m)`

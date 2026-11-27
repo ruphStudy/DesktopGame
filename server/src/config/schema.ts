@@ -6,6 +6,8 @@ const band = z.object({ min: pct, max: pct }).refine((b) => b.min <= b.max, "ban
 
 export const PayoutConfigSchema = z
   .object({
+    // Parse-time fallback only; upgradeActiveConfig publishes a version with an explicit engine.
+    resultEngine: z.enum(["UNIFORM_RANDOM_V1", "TARGET_BALANCED_V1"]).default("UNIFORM_RANDOM_V1"),
     multiplier: z.number().int().positive(),
     numbers: z.object({ min: z.number().int(), max: z.number().int() }),
     targetPayoutPct: pct,

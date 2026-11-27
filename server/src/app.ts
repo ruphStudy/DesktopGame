@@ -9,7 +9,8 @@ import type { Pool } from "./db/pool.js";
 import type { Env } from "./env.js";
 import { registerErrorHandler } from "./http/errors.js";
 import { attachSocketServer, type RealtimeServer } from "./realtime/socket.js";
-import { PENDING_RESOLUTION, type RoundResolution } from "./rounds/resolution.js";
+import type { RoundResolution } from "./rounds/resolution.js";
+import { createSettlementResolution } from "./rounds/settlement.js";
 import { RoundScheduler } from "./rounds/scheduler.js";
 
 export interface AppContext {
@@ -44,8 +45,13 @@ export async function buildApp(env: Env, pool: Pool, resolution?: RoundResolutio
   registerDashboardRoutes(app, { pool, hub: realtime.hub, cookieSecure: env.COOKIE_SECURE ?? env.APP_ENV === "production" });
   registerReportRoutes(app, pool);
 
-  // Result resolution arrives in Sprint 6; until then rounds wait in RESOLVING (nothing fabricated).
-  const scheduler = new RoundScheduler(pool, resolution ?? PENDING_RESOLUTION, realtime.roundListener, app.log);
+  // Result + settlement (Sprint 6). Tests may inject another resolution (e.g. PENDING_RESOLUTION).
+  const scheduler = new RoundScheduler(
+    pool,
+    resolution ?? createSettlementResolution({ accountingTz: env.ACCOUNTING_TZ }),
+    realtime.roundListener,
+    app.log,
+  );
 
   return { app, realtime, scheduler };
 }

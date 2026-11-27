@@ -3,6 +3,8 @@
 // and the simulation passes overrides. Defaults only, no loading logic yet.
 
 export interface PayoutConfig {
+  /** Result engine (src/engine/result.ts). Published rules are generated for it. */
+  resultEngine: "UNIFORM_RANDOM_V1" | "TARGET_BALANCED_V1";
   multiplier: number;
   numbers: { min: number; max: number };
   targetPayoutPct: number;
@@ -23,6 +25,8 @@ export interface PayoutConfig {
 }
 
 export const DEFAULT_PAYOUT_CONFIG: PayoutConfig = {
+  // Approved strategy-game mode (disclosed, bid-dependent). UNIFORM_RANDOM_V1 remains a supported mode.
+  resultEngine: "TARGET_BALANCED_V1",
   multiplier: 9,
   numbers: { min: 1, max: 10 },
   targetPayoutPct: 70,

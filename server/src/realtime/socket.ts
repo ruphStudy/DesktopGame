@@ -361,9 +361,36 @@ export async function attachSocketServer(httpServer: HttpServer, deps: RealtimeD
           ruleVersion: round.ruleVersion,
         });
       }
-      // round:settled (per-terminal wins) is emitted by settlement in Sprint 6.
+      if (round.phase === "SETTLED" && round.winningNumber !== null) {
+        terminalNs.emit(S2C.historyUpdate, { latest: round.winningNumber });
+        void emitSettled(round.id, round.winningNumber);
+      }
     },
   };
+
+  // Per-terminal settlement reveal at spin end: only this machine's attached player's wins and balance.
+  async function emitSettled(roundId: string, winningNumber: number): Promise<void> {
+    for (const [machineId, socket] of machineSockets) {
+      try {
+        const player = socket.data.player?.player ?? null;
+        let myWins: { betId: string; number: number; points: number; winningPoints: number }[] = [];
+        let balance: number | null = null;
+        if (player) {
+          const { rows } = await pool.query(
+            `SELECT id, number, points, winning_points FROM bids
+              WHERE round_id = $1 AND machine_id = $2 AND player_id = $3 AND status = 'WON' ORDER BY created_at`,
+            [roundId, machineId, player.playerId],
+          );
+          myWins = rows.map((r) => ({ betId: r.id, number: r.number, points: r.points, winningPoints: r.winning_points }));
+          balance = (await getWallet(pool, player.playerId, 0)).balance;
+        }
+        socket.emit(S2C.roundSettled, { roundId, winningNumber, myWins, balance });
+        if (balance !== null) socket.emit(S2C.walletBalance, { balance });
+      } catch (err) {
+        log.warn({ err: (err as Error).message, machineId }, "round:settled emit failed");
+      }
+    }
+  }
 
   return {
     io,

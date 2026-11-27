@@ -17,10 +17,11 @@ export interface RoundRow {
   spinEndsAt: Date | null;
   settledAt: Date | null;
   winningNumber: number | null;
+  seedCommitment: string | null;
 }
 
 export const ROUND_COLUMNS = `id, round_number, phase, config_version, rule_version, opens_at, locks_at, resolves_at,
-  resolved_at, spin_start_at, spin_ends_at, settled_at, winning_number`;
+  resolved_at, spin_start_at, spin_ends_at, settled_at, winning_number, seed_commitment`;
 
 export function toRoundRow(r: Record<string, unknown>): RoundRow {
   return {
@@ -37,6 +38,7 @@ export function toRoundRow(r: Record<string, unknown>): RoundRow {
     spinEndsAt: (r.spin_ends_at as Date) ?? null,
     settledAt: (r.settled_at as Date) ?? null,
     winningNumber: (r.winning_number as number) ?? null,
+    seedCommitment: (r.seed_commitment as string) ?? null,
   };
 }
 
@@ -56,6 +58,7 @@ export function toSnapshot(r: RoundRow): RoundSnapshot {
     spinEndsAt: revealed ? ms(r.spinEndsAt) : null,
     settledAt: ms(r.settledAt),
     winningNumber: revealed ? r.winningNumber : null,
+    seedCommitment: r.seedCommitment,
     configVersion: r.configVersion,
     ruleVersion: r.ruleVersion,
   };

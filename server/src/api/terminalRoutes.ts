@@ -6,6 +6,7 @@ import { Errors } from "../http/errors.js";
 import { activateTerminal, verifyTerminalSecret } from "../machines/service.js";
 import { getWallet, loginPlayer, logoutPlayer, resolvePlayerSession, type PlayerSession } from "../players/service.js";
 import type { RealtimeHub } from "../realtime/hub.js";
+import { getCurrentRound, toSnapshot } from "../rounds/repo.js";
 
 declare module "fastify" {
   interface FastifyRequest {
@@ -57,6 +58,11 @@ export function registerTerminalRoutes(app: FastifyInstance, deps: TerminalRoute
   app.get("/api/v1/terminals/me", { preHandler: terminalGuard }, async (req) => {
     const t = req.terminal!;
     return { machineId: t.machineId, name: t.name, operatorId: t.operatorId, tokenExpiresAt: t.expiresAt, online: hub.isMachineOnline(t.machineId) };
+  });
+
+  app.get("/api/v1/rounds/current", { preHandler: terminalGuard }, async () => {
+    const round = await getCurrentRound(pool);
+    return { round: round ? toSnapshot(round) : null, serverTime: Date.now() };
   });
 
   app.post("/api/v1/players/login", { preHandler: terminalGuard }, async (req) => {

@@ -42,6 +42,8 @@ Compiled run: `npm run build && npm start`. Typecheck: `npm run typecheck`.
 | `POST /machines/:id/activation-code`, `DELETE …/activation-code` | admin | Issue (24 h, one-time) / revoke code |
 | `POST /machines/:id/revoke` | admin | Disable machine, invalidate credentials, end sessions, disconnect |
 | `GET /players`, `POST /players`, `PATCH /players/:id` | admin / operator (own) | Players: create, rename, deactivate, reset PIN, unlock |
+| `POST /players/:id/grants` | admin / operator (own) | Grant virtual points `{amount, note?, idempotencyKey?}` |
+| `GET /rounds/current` | terminal token | Shared round snapshot + server time |
 
 Terminal token: `Authorization: Bearer <token>`. Player session: header `X-Player-Session: <sessionToken>`. Dashboard: httpOnly `gz_session` cookie.
 
@@ -49,8 +51,10 @@ Terminal token: `Authorization: Bearer <token>`. Player session: header `X-Playe
 
 | Namespace | Auth | Events |
 |---|---|---|
-| `/terminal` | `auth: { token }` (terminal JWT) | C→S (ack): `clock:ping`, `state:sync`, `auth:refresh`, `player:attach`, `player:detach`. S→C: `session:ended`, `auth:expired`, `terminal:disabled`, `connection:replaced` |
-| `/dashboard` | `gz_session` cookie | S→C: `machine:status` (admin: all; operator: own machines) |
+| `/terminal` | `auth: { token }` (terminal JWT) | C→S (ack): `clock:ping`, `state:sync`, `auth:refresh`, `player:attach`, `player:detach`, `bet:place`, `bet:cancel`, `bet:clear`, `bet:status`. S→C: `round:state`, `round:opened`, `round:locked`, `round:result`, `wallet:balance`, `session:ended`, `auth:expired`, `terminal:disabled`, `connection:replaced` |
+| `/dashboard` | `gz_session` cookie | S→C: `machine:status` (admin: all; operator: own machines), `round:state` |
+
+Rounds: one shared server round (OPEN 900 s → LOCKED 5 s → RESOLVING → SPINNING → SETTLED), single scheduler via advisory lock. Until Sprint 6 adds result resolution, rounds wait in RESOLVING. See `docs/sprint-04-rounds-bidding.md`.
 
 Heartbeat = Socket.IO ping/pong every 10 s; `last_seen_at` flushed every 30 s; expired tokens are disconnected unless renewed with `auth:refresh`. One live socket per machine (a newer one replaces the older).
 

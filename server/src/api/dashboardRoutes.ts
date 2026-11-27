@@ -25,6 +25,8 @@ import {
 } from "../machines/service.js";
 import { createPlayer, listPlayers, updatePlayer } from "../players/service.js";
 import type { RealtimeHub } from "../realtime/hub.js";
+import { withTransaction } from "../db/tx.js";
+import { postWalletTransaction } from "../wallet/wallet.js";
 
 const actorOf = (u: DashboardUser): Actor => ({ type: u.role, id: u.userId });
 const Id = z.object({ id: z.string().uuid() });
@@ -142,6 +144,34 @@ export function registerDashboardRoutes(app: FastifyInstance, deps: { pool: Pool
     if (!operatorId) throw Object.assign(new Error("operatorId required"), { statusCode: 400 });
     if (u.role === "OPERATOR" && body.operatorId && body.operatorId !== u.operatorId) throw Errors.forbidden();
     return createPlayer(pool, actorOf(u), { ...body, operatorId });
+  });
+
+  // Virtual points only: operators/admins grant points; no purchase or redemption path exists.
+  app.post("/api/v1/players/:id/grants", anyUser, async (req) => {
+    const u = req.dashboardUser!;
+    const { id } = Id.parse(req.params);
+    const body = z
+      .object({
+        amount: z.number().int().positive().max(1_000_000),
+        note: z.string().max(200).optional(),
+        idempotencyKey: z.string().min(8).max(64).optional(),
+      })
+      .parse(req.body);
+    const scope = operatorScope(u);
+    const { rows } = await pool.query("SELECT operator_id FROM players WHERE id = $1", [id]);
+    if (!rows[0] || (scope && rows[0].operator_id !== scope)) throw Errors.notFound("player");
+    const result = await withTransaction(pool, (tx) =>
+      postWalletTransaction(tx, {
+        playerId: id,
+        type: "GRANT",
+        amount: body.amount,
+        actorUserId: u.userId,
+        idempotencyKey: body.idempotencyKey ? `grant:${body.idempotencyKey}` : null,
+        note: body.note ?? null,
+      }),
+    );
+    if (!result.duplicate) await writeAudit(pool, actorOf(u), "wallet.grant", "player", id, null, { amount: body.amount });
+    return { balance: result.balance, transactionId: result.transactionId, duplicate: result.duplicate };
   });
 
   app.patch("/api/v1/players/:id", anyUser, async (req) => {

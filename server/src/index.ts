@@ -20,7 +20,7 @@ async function main(): Promise<void> {
     throw new Error(`Pending migrations (${pending.join(", ")}). Run \`npm run migrate\` first.`);
   }
   await ensureDefaultConfig(pool);
-  const { app, realtime } = await buildApp(env, pool);
+  const { app, realtime, scheduler } = await buildApp(env, pool);
 
   let shuttingDown = false;
   const shutdown = async (signal: string) => {
@@ -33,6 +33,7 @@ async function main(): Promise<void> {
     }, SHUTDOWN_TIMEOUT_MS);
     timer.unref();
     try {
+      await scheduler.stop(); // finish the current tick, release leadership
       await realtime.close(); // disconnect sockets, stop timers, mark machines offline
       await app.close(); // stop accepting HTTP, finish in-flight requests
       await pool.end();
@@ -46,6 +47,7 @@ async function main(): Promise<void> {
   process.on("SIGTERM", () => void shutdown("SIGTERM"));
 
   await app.listen({ host: env.HOST, port: env.PORT });
+  await scheduler.start();
 }
 
 main().catch((err) => {

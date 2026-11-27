@@ -8,13 +8,16 @@ import type { Pool } from "./db/pool.js";
 import type { Env } from "./env.js";
 import { registerErrorHandler } from "./http/errors.js";
 import { attachSocketServer, type RealtimeServer } from "./realtime/socket.js";
+import { PENDING_RESOLUTION, type RoundResolution } from "./rounds/resolution.js";
+import { RoundScheduler } from "./rounds/scheduler.js";
 
 export interface AppContext {
   app: FastifyInstance;
   realtime: RealtimeServer;
+  scheduler: RoundScheduler;
 }
 
-export async function buildApp(env: Env, pool: Pool): Promise<AppContext> {
+export async function buildApp(env: Env, pool: Pool, resolution?: RoundResolution): Promise<AppContext> {
   const app = Fastify({
     logger: {
       level: env.LOG_LEVEL,
@@ -39,5 +42,8 @@ export async function buildApp(env: Env, pool: Pool): Promise<AppContext> {
   registerTerminalRoutes(app, { pool, tokens, hub: realtime.hub, playerIdleMinutes: env.PLAYER_IDLE_MINUTES });
   registerDashboardRoutes(app, { pool, hub: realtime.hub, cookieSecure: env.COOKIE_SECURE ?? env.APP_ENV === "production" });
 
-  return { app, realtime };
+  // Result resolution arrives in Sprint 6; until then rounds wait in RESOLVING (nothing fabricated).
+  const scheduler = new RoundScheduler(pool, resolution ?? PENDING_RESOLUTION, realtime.roundListener, app.log);
+
+  return { app, realtime, scheduler };
 }

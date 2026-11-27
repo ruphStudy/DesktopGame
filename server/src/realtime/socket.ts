@@ -16,7 +16,18 @@ import {
   type PublicConfig,
   type SessionEndReason,
   type StateSyncRes,
+  type BetPlaceReq,
+  type BetCancelReq,
+  type BetClearReq,
+  type BetMutationRes,
+  type BetStatusReq,
+  type BetStatusRes,
+  type ErrorCode,
+  type RoundStateEvt,
 } from "../../../shared/protocol/index.js";
+import { cancelBid, clearBids, machinePlayerBids, placeBid, requestStatuses, type BidContext, type BidResult } from "../bids/service.js";
+import { getCurrentRound, getRecentWinningNumbers, toSnapshot } from "../rounds/repo.js";
+import type { RoundListener } from "../rounds/scheduler.js";
 import { readCookie, resolveDashboardSession, SESSION_COOKIE, type DashboardUser } from "../auth/dashboardAuth.js";
 import type { TerminalPrincipal, TerminalTokens } from "../auth/terminalTokens.js";
 import { getActiveConfig } from "../config/service.js";
@@ -69,6 +80,7 @@ function toPublicConfig(c: NonNullable<Awaited<ReturnType<typeof getActiveConfig
 export interface RealtimeServer {
   io: Server;
   hub: RealtimeHub;
+  roundListener: RoundListener;
   close: () => Promise<void>;
 }
 
@@ -176,7 +188,7 @@ export async function attachSocketServer(httpServer: HttpServer, deps: RealtimeD
       ack?.({ ok: true });
     });
 
-    // Reconnect recovery: full snapshot. Round fields stay empty until round scheduling (Sprint 4).
+    // Reconnect recovery: full snapshot (shared round + this terminal's own bets and balance).
     s.on(C2S.stateSync, async (_req: unknown, ack?: (r: Ack<StateSyncRes>) => void) => {
       try {
         const active = await getActiveConfig(pool);
@@ -191,20 +203,80 @@ export async function attachSocketServer(httpServer: HttpServer, deps: RealtimeD
             socket.data.playerToken = null;
           }
         }
+        const round = await getCurrentRound(pool);
+        const snapshot = round ? toSnapshot(round) : null;
+        const myBets =
+          round && socket.data.player ? await machinePlayerBids(pool, round.id, machineId, socket.data.player.player.playerId) : [];
+        const history = await getRecentWinningNumbers(pool, 10);
+        const lastResult =
+          snapshot?.phase === "SETTLED" && snapshot.winningNumber !== null
+            ? { roundId: snapshot.roundId, winningNumber: snapshot.winningNumber }
+            : null;
         ack?.({
           ok: true,
           machine: { machineId, name: socket.data.terminal.name },
           player: socket.data.player?.player ?? null,
-          round: null,
-          myBets: [],
+          round: snapshot,
+          myBets,
           balance,
-          lastResult: null,
-          history: [],
+          lastResult,
+          history,
           config: toPublicConfig(active),
           serverTime: Date.now(),
         });
       } catch (err) {
         log.error({ err, machineId }, "state:sync failed");
+        ack?.(fail("VALIDATION_FAILED"));
+      }
+    });
+
+    // ---- Bidding (player must be attached; session validated and touched on every request) ----
+    const playerContext = async (): Promise<BidContext | ErrorCode> => {
+      if (!socket.data.player || !socket.data.playerToken) return "PLAYER_REQUIRED";
+      try {
+        const session = await resolvePlayerSession(pool, machineId, socket.data.playerToken, deps.playerIdleMinutes);
+        return { machineId, playerId: session.player.playerId, sessionId: session.sessionId };
+      } catch {
+        socket.data.player = null;
+        socket.data.playerToken = null;
+        return "SESSION_EXPIRED";
+      }
+    };
+
+    const runBid = async (ack: ((r: Ack<BetMutationRes>) => void) | undefined, op: (ctx: BidContext) => Promise<BidResult>) => {
+      try {
+        const ctx = await playerContext();
+        if (typeof ctx === "string") return ack?.(fail(ctx));
+        const result = await op(ctx);
+        if (!result.ok) return ack?.(fail(result.code));
+        ack?.({ ok: true, ...result.res });
+        s.emit(S2C.walletBalance, { balance: result.res.balance });
+      } catch (err) {
+        log.error({ err: (err as Error).message, machineId }, "bid request failed");
+        ack?.(fail("VALIDATION_FAILED"));
+      }
+    };
+
+    s.on(C2S.betPlace, (req: BetPlaceReq, ack?: (r: Ack<BetMutationRes>) => void) =>
+      void runBid(ack, (ctx) =>
+        placeBid(pool, ctx, { requestId: String(req?.requestId ?? ""), roundId: String(req?.roundId ?? ""), number: req?.number, points: req?.points }),
+      ),
+    );
+
+    s.on(C2S.betCancel, (req: BetCancelReq, ack?: (r: Ack<BetMutationRes>) => void) =>
+      void runBid(ack, (ctx) => cancelBid(pool, ctx, { requestId: String(req?.requestId ?? ""), betId: String(req?.betId ?? "") })),
+    );
+
+    s.on(C2S.betClear, (req: BetClearReq, ack?: (r: Ack<BetMutationRes>) => void) =>
+      void runBid(ack, (ctx) => clearBids(pool, ctx, { requestId: String(req?.requestId ?? ""), roundId: String(req?.roundId ?? "") })),
+    );
+
+    // Unconfirmed-request recovery after reconnect (§7.6). Scoped to this machine.
+    s.on(C2S.betStatus, async (req: BetStatusReq, ack?: (r: Ack<BetStatusRes>) => void) => {
+      try {
+        const ids = Array.isArray(req?.requestIds) ? req.requestIds.map(String) : [];
+        ack?.({ ok: true, statuses: await requestStatuses(pool, machineId, ids) });
+      } catch {
         ack?.(fail("VALIDATION_FAILED"));
       }
     });
@@ -269,9 +341,34 @@ export async function attachSocketServer(httpServer: HttpServer, deps: RealtimeD
 
   for (const t of [lastSeenTimer, idleTimer, dashTimer]) t.unref();
 
+  // Shared round broadcasts: identical for every terminal; no bid data.
+  const roundListener: RoundListener = {
+    onTransition(round, previous) {
+      const snapshot = toSnapshot(round);
+      const evt: RoundStateEvt = { round: snapshot, serverTime: Date.now() };
+      terminalNs.emit(S2C.roundState, evt);
+      dashboardNs.emit(DASHBOARD_S2C.roundState, evt);
+      if (previous === null) {
+        terminalNs.emit(S2C.roundOpened, { roundId: round.id, roundNumber: round.roundNumber, opensAt: snapshot.opensAt, locksAt: snapshot.locksAt });
+      } else if (round.phase === "LOCKED") {
+        terminalNs.emit(S2C.roundLocked, { roundId: round.id });
+      } else if (round.phase === "SPINNING" && snapshot.winningNumber !== null && snapshot.spinStartAt && snapshot.spinEndsAt) {
+        terminalNs.emit(S2C.roundResult, {
+          roundId: round.id,
+          winningNumber: snapshot.winningNumber,
+          spinStartAt: snapshot.spinStartAt,
+          spinDurationMs: snapshot.spinEndsAt - snapshot.spinStartAt,
+          ruleVersion: round.ruleVersion,
+        });
+      }
+      // round:settled (per-terminal wins) is emitted by settlement in Sprint 6.
+    },
+  };
+
   return {
     io,
     hub,
+    roundListener,
     close: async () => {
       clearInterval(lastSeenTimer);
       clearInterval(idleTimer);

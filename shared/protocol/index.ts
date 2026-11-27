@@ -13,13 +13,18 @@ export interface RoundSnapshot {
   roundNumber: number;
   phase: RoundPhase;
   opensAt: number; // server epoch ms
-  locksAt: number;
+  locksAt: number; // bidding closes (countdown target)
+  resolvesAt: number; // LOCKED → RESOLVING
   spinStartAt: number | null;
   spinEndsAt: number | null;
+  settledAt: number | null;
   winningNumber: number | null; // null until SPINNING
   configVersion: number;
   ruleVersion: number;
 }
+
+/** `round:state` payload: shared snapshot (no bid data) + server time for countdown sync. */
+export interface RoundStateEvt { round: RoundSnapshot; serverTime: number }
 
 export interface PublicConfig {
   configVersion: number;
@@ -59,7 +64,7 @@ export interface WalletBalance {
 
 /** Status of a client request after reconnect (§7.6). */
 export type RequestStatus =
-  | { requestId: string; state: "CONFIRMED"; bet?: BetDto; balance: number }
+  | { requestId: string; state: "CONFIRMED"; bet?: BetDto; cancelled?: BetDto[]; balance: number }
   | { requestId: string; state: "REJECTED"; code: ErrorCode }
   | { requestId: string; state: "UNKNOWN" };
 
@@ -168,7 +173,7 @@ export interface WalletRes {
 export interface BetPlaceReq { requestId: string; roundId: string; number: number; points: number }
 export interface BetCancelReq { requestId: string; betId: string }
 export interface BetClearReq { requestId: string; roundId: string }
-export interface BetMutationRes { bet?: BetDto; balance: number }
+export interface BetMutationRes { bet?: BetDto; cancelled?: BetDto[]; balance: number }
 
 export interface BetStatusReq { requestIds: string[] }
 export interface BetStatusRes { statuses: RequestStatus[] }

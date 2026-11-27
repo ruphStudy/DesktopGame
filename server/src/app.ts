@@ -1,22 +1,43 @@
+import cookie from "@fastify/cookie";
 import Fastify, { type FastifyInstance } from "fastify";
-import type { Server as SocketServer } from "socket.io";
+import { registerDashboardRoutes } from "./api/dashboardRoutes.js";
 import { registerHealthRoutes } from "./api/health.js";
-import type { Env } from "./env.js";
+import { registerTerminalRoutes } from "./api/terminalRoutes.js";
+import { TerminalTokens } from "./auth/terminalTokens.js";
 import type { Pool } from "./db/pool.js";
-import { attachSocketServer } from "./realtime/socket.js";
+import type { Env } from "./env.js";
+import { registerErrorHandler } from "./http/errors.js";
+import { attachSocketServer, type RealtimeServer } from "./realtime/socket.js";
 
 export interface AppContext {
   app: FastifyInstance;
-  io: SocketServer;
+  realtime: RealtimeServer;
 }
 
-export function buildApp(env: Env, pool: Pool): AppContext {
+export async function buildApp(env: Env, pool: Pool): Promise<AppContext> {
   const app = Fastify({
-    logger: { level: env.LOG_LEVEL },
+    logger: {
+      level: env.LOG_LEVEL,
+      redact: ["req.headers.authorization", "req.headers.cookie", 'req.headers["x-player-session"]'],
+    },
     bodyLimit: 64 * 1024,
+    trustProxy: false,
+  });
+
+  await app.register(cookie);
+  registerErrorHandler(app);
+
+  const tokens = new TerminalTokens(env.TERMINAL_JWT_SECRET!);
+  const realtime = await attachSocketServer(app.server, {
+    pool,
+    tokens,
+    playerIdleMinutes: env.PLAYER_IDLE_MINUTES,
+    log: app.log,
   });
 
   registerHealthRoutes(app, pool, new Date());
-  const io = attachSocketServer(app.server);
-  return { app, io };
+  registerTerminalRoutes(app, { pool, tokens, hub: realtime.hub, playerIdleMinutes: env.PLAYER_IDLE_MINUTES });
+  registerDashboardRoutes(app, { pool, hub: realtime.hub, cookieSecure: env.COOKIE_SECURE ?? env.APP_ENV === "production" });
+
+  return { app, realtime };
 }

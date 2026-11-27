@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -6,7 +7,17 @@ import { loadEnv } from "../env.js";
 import { createPool, type Pool } from "./pool.js";
 import { resolveDatabaseUrl } from "./safety.js";
 
-const MIGRATIONS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../migrations");
+// Walk up from this file (src/db or dist/server/src/db) to the server root.
+function findMigrationsDir(): string {
+  let dir = path.dirname(fileURLToPath(import.meta.url));
+  for (let i = 0; i < 6; i++) {
+    const candidate = path.join(dir, "migrations");
+    if (existsSync(candidate) && existsSync(path.join(dir, "package.json"))) return candidate;
+    dir = path.dirname(dir);
+  }
+  throw new Error("migrations directory not found");
+}
+const MIGRATIONS_DIR = findMigrationsDir();
 const MIGRATION_LOCK_KEY = 727_001; // advisory lock id for migrations
 
 async function listMigrationFiles(): Promise<string[]> {

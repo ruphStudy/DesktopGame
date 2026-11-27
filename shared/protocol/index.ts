@@ -78,6 +78,10 @@ export type ErrorCode =
   | "SESSION_EXPIRED"
   | "TERMINAL_DISABLED"
   | "NOT_AUTHENTICATED"
+  | "INVALID_CREDENTIALS"
+  | "PLAYER_LOCKED"
+  | "TOKEN_EXPIRED"
+  | "FORBIDDEN"
   | "VALIDATION_FAILED";
 
 export type Ack<T> = ({ ok: true } & T) | { ok: false; code: ErrorCode; message?: string };
@@ -99,6 +103,7 @@ export const C2S = {
   betCancel: "bet:cancel",
   betClear: "bet:clear",
   betStatus: "bet:status",
+  authRefresh: "auth:refresh",
 } as const;
 
 /** Server → client. */
@@ -112,6 +117,9 @@ export const S2C = {
   historyUpdate: "history:update",
   configUpdate: "config:update",
   sessionEnded: "session:ended",
+  authExpired: "auth:expired",
+  terminalDisabled: "terminal:disabled",
+  connectionReplaced: "connection:replaced",
 } as const;
 
 export const DASHBOARD_S2C = {
@@ -125,8 +133,12 @@ export const DASHBOARD_S2C = {
 export interface ClockPingReq { t0: number }
 export interface ClockPingRes { t0: number; serverTime: number }
 
+export interface PlayerInfo { playerId: string; playerCode: string; displayName: string }
+
 export interface StateSyncRes {
-  round: RoundSnapshot;
+  machine: { machineId: string; name: string };
+  player: PlayerInfo | null;
+  round: RoundSnapshot | null; // null until round scheduling exists (Sprint 4)
   myBets: BetDto[];
   balance: number | null; // null when no player attached
   lastResult: { roundId: string; winningNumber: number } | null;
@@ -136,6 +148,22 @@ export interface StateSyncRes {
 }
 
 export interface PlayerAttachReq { sessionToken: string }
+export interface PlayerAttachRes { player: PlayerInfo; balance: number }
+export interface AuthRefreshReq { token: string }
+export interface AuthRefreshRes { expiresAt: number }
+
+// ---------- REST contracts (/api/v1) ----------
+
+export interface TerminalActivateReq { machineCode: string; activationCode: string }
+export interface TerminalActivateRes { terminalId: string; terminalSecret: string; machineName: string }
+export interface TerminalTokenReq { terminalId: string; terminalSecret: string }
+export interface TerminalTokenRes { token: string; expiresAt: number; refreshAfter: number }
+export interface PlayerLoginReq { playerCode: string; pin: string }
+export interface PlayerLoginRes { sessionToken: string; player: PlayerInfo; balance: number; idleTimeoutSeconds: number }
+export interface WalletRes {
+  balance: number;
+  transactions: { id: number; type: string; amount: number; balanceAfter: number; createdAt: string }[];
+}
 
 export interface BetPlaceReq { requestId: string; roundId: string; number: number; points: number }
 export interface BetCancelReq { requestId: string; betId: string }
@@ -155,4 +183,6 @@ export interface RoundResultEvt {
   ruleVersion: number;
 }
 export interface RoundSettledEvt { roundId: string; winningNumber: number; myWins: WinDto[]; balance: number | null }
-export interface SessionEndedEvt { reason: "LOGOUT" | "IDLE_TIMEOUT" | "LOGGED_IN_ELSEWHERE" | "DISABLED" }
+export type SessionEndReason = "LOGOUT" | "IDLE_TIMEOUT" | "LOGGED_IN_ELSEWHERE" | "REPLACED" | "DISABLED";
+export interface SessionEndedEvt { reason: SessionEndReason }
+export interface MachineStatusEvt { machineId: string; operatorId: string; online: boolean; lastSeenAt: number }

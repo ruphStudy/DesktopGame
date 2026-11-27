@@ -14,14 +14,13 @@ async function main(): Promise<void> {
   }
 
   const pool = createPool(resolveDatabaseUrl(env), env.DB_POOL_MAX);
-  const { app, io } = buildApp(env, pool);
-
   const pending = await pendingMigrations(pool);
   if (pending.length > 0) {
-    app.log.warn({ pending }, "pending migrations: run `npm run migrate`; readiness will report not_ready");
-  } else {
-    await ensureDefaultConfig(pool);
+    await pool.end();
+    throw new Error(`Pending migrations (${pending.join(", ")}). Run \`npm run migrate\` first.`);
   }
+  await ensureDefaultConfig(pool);
+  const { app, realtime } = await buildApp(env, pool);
 
   let shuttingDown = false;
   const shutdown = async (signal: string) => {
@@ -34,7 +33,7 @@ async function main(): Promise<void> {
     }, SHUTDOWN_TIMEOUT_MS);
     timer.unref();
     try {
-      io.close(); // disconnect sockets
+      await realtime.close(); // disconnect sockets, stop timers, mark machines offline
       await app.close(); // stop accepting HTTP, finish in-flight requests
       await pool.end();
       process.exit(0);

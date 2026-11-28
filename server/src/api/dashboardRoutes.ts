@@ -23,7 +23,7 @@ import {
   revokeMachine,
   updateMachine,
 } from "../machines/service.js";
-import { createPlayer, listPlayers, updatePlayer } from "../players/service.js";
+import { createPlayer, getWallet, listPlayers, updatePlayer } from "../players/service.js";
 import type { RealtimeHub } from "../realtime/hub.js";
 import { withTransaction } from "../db/tx.js";
 import { postWalletTransaction } from "../wallet/wallet.js";
@@ -91,6 +91,7 @@ export function registerDashboardRoutes(app: FastifyInstance, deps: { pool: Pool
   app.patch("/api/v1/dashboard-users/:id", adminOnly, async (req) => {
     const { id } = Id.parse(req.params);
     const body = z.object({ active: z.boolean() }).parse(req.body);
+    if (!body.active && id === req.dashboardUser!.userId) throw Errors.conflict("SELF_DEACTIVATION", "you cannot deactivate your own account");
     const { rowCount } = await pool.query("UPDATE dashboard_users SET active = $2 WHERE id = $1", [id, body.active]);
     if (!rowCount) throw Errors.notFound("user");
     if (!body.active) await revokeUserSessions(pool, id);
@@ -108,27 +109,83 @@ export function registerDashboardRoutes(app: FastifyInstance, deps: { pool: Pool
     return registerMachine(pool, actorOf(req.dashboardUser!), body);
   });
 
-  app.patch("/api/v1/machines/:id", adminOnly, async (req) => {
+  // Admin: rename + reassign. Operator: rename own machines only.
+  app.patch("/api/v1/machines/:id", anyUser, async (req) => {
+    const u = req.dashboardUser!;
     const body = z.object({ name: z.string().min(1).max(120).optional(), operatorId: z.string().uuid().optional() }).parse(req.body);
-    const m = await updateMachine(pool, actorOf(req.dashboardUser!), Id.parse(req.params).id, body);
+    const id = Id.parse(req.params).id;
+    if (u.role === "OPERATOR") {
+      if (body.operatorId) throw Errors.forbidden();
+      await getMachine(pool, id, u.operatorId); // 404 unless own machine
+    }
+    const m = await updateMachine(pool, actorOf(u), id, body);
     if (body.operatorId) hub.playerSessionEnded(m.id, "DISABLED");
     return m;
   });
 
-  app.post("/api/v1/machines/:id/activation-code", adminOnly, async (req) =>
-    issueActivationCode(pool, actorOf(req.dashboardUser!), Id.parse(req.params).id),
-  );
+  // Activation codes: admin, or the machine's own operator (to set up their terminals).
+  app.post("/api/v1/machines/:id/activation-code", anyUser, async (req) => {
+    const u = req.dashboardUser!;
+    const id = Id.parse(req.params).id;
+    await getMachine(pool, id, operatorScope(u));
+    return issueActivationCode(pool, actorOf(u), id);
+  });
 
-  app.delete("/api/v1/machines/:id/activation-code", adminOnly, async (req) => ({
-    revoked: await revokeActivationCodes(pool, actorOf(req.dashboardUser!), Id.parse(req.params).id),
-  }));
+  app.delete("/api/v1/machines/:id/activation-code", anyUser, async (req) => {
+    const u = req.dashboardUser!;
+    const id = Id.parse(req.params).id;
+    await getMachine(pool, id, operatorScope(u));
+    return { revoked: await revokeActivationCodes(pool, actorOf(u), id) };
+  });
+
+  // Machine round history (own machines for operators).
+  app.get("/api/v1/machines/:id/rounds", anyUser, async (req) => {
+    const id = Id.parse(req.params).id;
+    const { limit } = z.object({ limit: z.coerce.number().int().min(1).max(500).default(50) }).parse(req.query);
+    await getMachine(pool, id, operatorScope(req.dashboardUser!));
+    const { rows } = await pool.query(
+      `SELECT r.id AS round_id, r.round_number, r.winning_number, r.settled_at, l.account_day, l.bet, l.won, l.cum_bet_after, l.cum_won_after
+         FROM machine_ledger l JOIN rounds r ON r.id = l.round_id
+        WHERE l.machine_id = $1 ORDER BY l.id DESC LIMIT $2`,
+      [id, limit],
+    );
+    return {
+      rounds: rows.map((r) => ({
+        roundId: r.round_id,
+        roundNumber: Number(r.round_number),
+        winningNumber: r.winning_number,
+        settledAt: r.settled_at ? (r.settled_at as Date).toISOString() : null,
+        accountDay: r.account_day,
+        bet: r.bet,
+        won: r.won,
+        retained: r.bet - r.won,
+        cumBetAfter: r.cum_bet_after,
+        cumWonAfter: r.cum_won_after,
+      })),
+    };
+  });
 
   app.post("/api/v1/machines/:id/revoke", adminOnly, async (req) =>
     revokeMachine(pool, hub, actorOf(req.dashboardUser!), Id.parse(req.params).id),
   );
 
   // ---------- Players (operator-scoped) ----------
-  app.get("/api/v1/players", anyUser, async (req) => ({ players: await listPlayers(pool, operatorScope(req.dashboardUser!)) }));
+  app.get("/api/v1/players", anyUser, async (req) => {
+    const { q, operatorId } = z.object({ q: z.string().max(80).optional(), operatorId: z.string().uuid().optional() }).parse(req.query);
+    // Operators are always pinned to their own scope; admins may filter by operator.
+    const players = await listPlayers(pool, operatorScope(req.dashboardUser!) ?? operatorId ?? null);
+    const needle = q?.trim().toLowerCase();
+    return { players: needle ? players.filter((p) => p.playerCode.toLowerCase().includes(needle) || p.displayName.toLowerCase().includes(needle)) : players };
+  });
+
+  app.get("/api/v1/players/:id/transactions", anyUser, async (req) => {
+    const id = Id.parse(req.params).id;
+    const { limit } = z.object({ limit: z.coerce.number().int().min(1).max(500).default(50) }).parse(req.query);
+    const scope = operatorScope(req.dashboardUser!);
+    const { rows } = await pool.query("SELECT operator_id FROM players WHERE id = $1", [id]);
+    if (!rows[0] || (scope && rows[0].operator_id !== scope)) throw Errors.notFound("player");
+    return getWallet(pool, id, limit);
+  });
 
   app.post("/api/v1/players", anyUser, async (req) => {
     const u = req.dashboardUser!;

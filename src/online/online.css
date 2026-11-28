@@ -1,0 +1,174 @@
+/* Online-mode only styles (Sprint 7). Every class is prefixed `online-`; global.css is untouched. */
+
+.online-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.online-card {
+  max-width: 460px;
+  width: calc(100% - 32px);
+  padding: 24px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: #f5f1e6;
+}
+
+.online-card--wide {
+  max-width: 760px;
+  max-height: 86vh;
+  overflow: auto;
+}
+
+.online-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(6, 6, 12, 0.72);
+  backdrop-filter: blur(2px);
+}
+
+.online-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.9rem;
+}
+
+.online-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.online-kv {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 14px;
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.online-kv dt {
+  opacity: 0.7;
+}
+
+.online-kv dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.online-error {
+  color: #ff8a8a;
+  margin: 0;
+}
+
+.online-hint {
+  opacity: 0.75;
+  font-size: 0.85rem;
+  margin: 0;
+}
+
+.online-rules {
+  white-space: pre-wrap;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  background: rgba(0, 0, 0, 0.35);
+  border-radius: 8px;
+  padding: 12px 14px;
+  margin: 0;
+  max-height: 46vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
+.online-disclosure {
+  background: #7a1d1d;
+  color: #fff;
+  border-radius: 6px;
+  padding: 2px 10px;
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+
+.online-disclosure--block {
+  display: block;
+  padding: 10px 12px;
+  font-size: 0.95rem;
+}
+
+.online-statusbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 24px 8px;
+  padding: 6px 14px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #f5f1e6;
+  font-size: 0.9rem;
+  position: relative;
+  z-index: 5;
+}
+
+.online-spacer {
+  flex: 1;
+}
+
+.online-sep {
+  opacity: 0.5;
+}
+
+.online-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #999;
+}
+
+.online-dot--connected {
+  background: #3ddc84;
+}
+
+.online-dot--connecting {
+  background: #f5c542;
+}
+
+.online-dot--disconnected,
+.online-dot--replaced {
+  background: #ff5c5c;
+}
+
+.online-link {
+  background: none;
+  border: none;
+  color: #9fd3ff;
+  cursor: pointer;
+  text-decoration: underline;
+  font: inherit;
+}
+
+.online-pending {
+  color: #f5c542;
+  font-weight: 600;
+}
+
+.online-phase {
+  margin-top: 10px;
+  text-align: center;
+  font-weight: 700;
+  font-size: 1.1rem;
+  color: #fff;
+  text-shadow: 0 0 8px rgba(0, 0, 0, 0.8);
+}
+
+.online-player-name {
+  margin-left: 6px;
+}

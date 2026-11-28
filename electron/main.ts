@@ -13,6 +13,15 @@ import {
 } from "./database";
 import { getMachineIdInfo, loadStartupLicenseStatus, importLicenseFile } from "./license/licenseService";
 import { LICENSE_PUBLIC_KEY_PEM } from "./license/publicKey";
+import {
+  activateTerminal,
+  deactivateLocally,
+  getAccessToken,
+  getTerminalStatus,
+  setBackendUrl,
+  terminalRequest,
+} from "./online/terminal";
+import { openOperatorDashboard } from "./online/dashboardWindow";
 
 const isDev = process.env.NODE_ENV === "development";
 const DEV_SERVER_ORIGIN = "http://localhost:5173";
@@ -39,6 +48,10 @@ if (!gotSingleInstanceLock) {
 
   function isValidNonEmptyString(value: unknown, maxLength = MAX_IPC_STRING_LENGTH): value is string {
     return typeof value === "string" && value.length > 0 && value.length <= maxLength;
+  }
+
+  function isReservedOnlineKey(key: string): boolean {
+    return key.startsWith("online.terminal.") || key === "online.backendUrl";
   }
 
   function isValidRoundHistoryRecord(value: unknown): value is RoundHistoryRecord {
@@ -146,7 +159,7 @@ if (!gotSingleInstanceLock) {
     });
 
     ipcMain.handle("db:getSetting", (_event, key: unknown) => {
-      if (!isValidNonEmptyString(key)) return null;
+      if (!isValidNonEmptyString(key) || isReservedOnlineKey(key)) return null;
       return getSetting(key);
     });
 
@@ -154,6 +167,8 @@ if (!gotSingleInstanceLock) {
       if (!isValidNonEmptyString(key) || typeof value !== "string" || value.length > MAX_IPC_STRING_LENGTH * 4) {
         return false;
       }
+      // Online credentials/backend URL are main-process only (terminal:* IPC).
+      if (isReservedOnlineKey(key)) return false;
       return setSetting(key, value);
     });
 
@@ -184,6 +199,16 @@ if (!gotSingleInstanceLock) {
       if (result.canceled || result.filePaths.length === 0) return null;
       return result.filePaths[0];
     });
+
+    // Online terminal (Sprint 7, additive). Secrets stay in this process; see online/terminal.ts.
+    ipcMain.handle("terminal:getStatus", () => getTerminalStatus());
+    ipcMain.handle("terminal:setBackendUrl", (_event, url: unknown) => setBackendUrl(url));
+    ipcMain.handle("terminal:activate", (_event, code: unknown) => activateTerminal(code));
+    ipcMain.handle("terminal:getToken", (_event, force: unknown) => getAccessToken(force === true));
+    ipcMain.handle("terminal:deactivate", () => deactivateLocally());
+    ipcMain.handle("terminal:request", (_event, op: unknown, args: unknown) => terminalRequest(op, args));
+    // Operator Dashboard (Sprint 9A): opens the server dashboard in an isolated in-app window.
+    ipcMain.handle("dashboard:open", (event) => openOperatorDashboard(BrowserWindow.fromWebContents(event.sender), isDev));
   }
 
   app.whenReady().then(() => {

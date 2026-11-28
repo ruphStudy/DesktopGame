@@ -19,4 +19,17 @@ contextBridge.exposeInMainWorld("api", {
     selectFile: () => ipcRenderer.invoke("license:selectFile"),
     import: (filePath: string) => ipcRenderer.invoke("license:import", filePath),
   },
+  // Online terminal (Sprint 7): tokens and whitelisted calls only; the terminal secret never reaches the renderer.
+  terminal: {
+    getStatus: () => ipcRenderer.invoke("terminal:getStatus"),
+    setBackendUrl: (url: string) => ipcRenderer.invoke("terminal:setBackendUrl", url),
+    activate: (activationCode: string) => ipcRenderer.invoke("terminal:activate", activationCode),
+    getToken: (force?: boolean) => ipcRenderer.invoke("terminal:getToken", force === true),
+    deactivate: () => ipcRenderer.invoke("terminal:deactivate"),
+    request: (op: string, args?: unknown) => ipcRenderer.invoke("terminal:request", op, args),
+  },
+  // Operator Dashboard window (Sprint 9A).
+  dashboard: {
+    open: () => ipcRenderer.invoke("dashboard:open"),
+  },
 });

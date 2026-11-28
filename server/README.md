@@ -19,6 +19,8 @@ npm run admin:create -- --email you@example.com   # first administrator; passwor
 npm run dev                                # http://127.0.0.1:4000
 ```
 
+Operator/admin web dashboard: `npm run dashboard:build`, then open http://127.0.0.1:4000/dashboard/ (see `docs/sprint-08-operator-dashboard.md`).
+
 Checks: `curl localhost:4000/health`, `curl localhost:4000/health/ready`.
 Compiled run: `npm run build && npm start`. Typecheck: `npm run typecheck`.
 
@@ -47,6 +49,8 @@ Compiled run: `npm run build && npm start`. Typecheck: `npm run typecheck`.
 | `GET /rounds/:id/verification` | public | Settled round: seed, commitment, engine, costs/input (strategy mode), recomputed number |
 | `GET /spinner/rules` | public | Active published rules, version and result mode |
 | `GET /reports/machines`, `GET /reports/machines/:id/periods` | admin / operator (own) | Cumulative + warm-up + band; day/week/month with carry-forward |
+| `GET /dashboard/overview`, `GET /reports/periods` | admin / operator (own) | Overview; day/week/month/custom reports with opening/period/closing |
+| `GET /machines/:id/rounds`, `GET /players/:id/transactions` | admin / operator (own) | Machine round history; player transactions |
 | `GET /reports/summary`, `GET /analysis/rounds/:id` | admin | All-machine summary; outcome projection for a round (read-only) |
 
 Terminal token: `Authorization: Bearer <token>`. Player session: header `X-Player-Session: <sessionToken>`. Dashboard: httpOnly `gz_session` cookie.

@@ -17,6 +17,31 @@ export interface GameZoneApi {
     selectFile: () => Promise<string | null>;
     import: (filePath: string) => Promise<LicenseValidationResult>;
   };
+  /** Online terminal (Sprint 7). Optional: absent in older preload builds. */
+  terminal?: TerminalApi;
+  /** Operator Dashboard window (Sprint 9A). Optional: absent in older preload builds. */
+  dashboard?: { open: () => Promise<{ ok: boolean }> };
+}
+
+export type IpcResult<T> = ({ ok: true } & T) | { ok: false; code: string; message?: string };
+
+export interface TerminalStatus {
+  backendUrl: string;
+  machineId: string;
+  machineIdDisplay: string;
+  activated: boolean;
+  terminalId: string | null;
+  machineName: string | null;
+  encryptionAvailable: boolean;
+}
+
+export interface TerminalApi {
+  getStatus: () => Promise<TerminalStatus>;
+  setBackendUrl: (url: string) => Promise<IpcResult<{ backendUrl: string }>>;
+  activate: (activationCode: string) => Promise<IpcResult<{ machineName: string }>>;
+  getToken: (force?: boolean) => Promise<IpcResult<{ token: string; expiresAt: number; refreshAfter: number }>>;
+  deactivate: () => Promise<IpcResult<object>>;
+  request: (op: "playerLogin" | "playerLogout" | "wallet" | "rules" | "verification", args?: unknown) => Promise<IpcResult<any>>;
 }
 
 declare global {

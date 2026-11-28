@@ -3,6 +3,8 @@ import Fastify, { type FastifyInstance } from "fastify";
 import { registerDashboardRoutes } from "./api/dashboardRoutes.js";
 import { registerHealthRoutes } from "./api/health.js";
 import { registerReportRoutes } from "./api/reportRoutes.js";
+import { registerAdminRoutes } from "./api/adminRoutes.js";
+import { registerDashboardStatic } from "./api/dashboardStatic.js";
 import { registerTerminalRoutes } from "./api/terminalRoutes.js";
 import { TerminalTokens } from "./auth/terminalTokens.js";
 import type { Pool } from "./db/pool.js";
@@ -43,7 +45,8 @@ export async function buildApp(env: Env, pool: Pool, resolution?: RoundResolutio
   registerHealthRoutes(app, pool, new Date());
   registerTerminalRoutes(app, { pool, tokens, hub: realtime.hub, playerIdleMinutes: env.PLAYER_IDLE_MINUTES });
   registerDashboardRoutes(app, { pool, hub: realtime.hub, cookieSecure: env.COOKIE_SECURE ?? env.APP_ENV === "production" });
-  registerReportRoutes(app, pool);
+  registerReportRoutes(app, pool, env.ACCOUNTING_TZ);
+  await registerDashboardStatic(app);
 
   // Result + settlement (Sprint 6). Tests may inject another resolution (e.g. PENDING_RESOLUTION).
   const scheduler = new RoundScheduler(
@@ -52,6 +55,8 @@ export async function buildApp(env: Env, pool: Pool, resolution?: RoundResolutio
     realtime.roundListener,
     app.log,
   );
+
+  registerAdminRoutes(app, { pool, scheduler, startedAt: new Date() });
 
   return { app, realtime, scheduler };
 }

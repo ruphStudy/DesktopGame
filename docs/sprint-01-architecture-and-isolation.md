@@ -103,6 +103,8 @@ Multiplier 9, target 70%, bands 65–75 / 60–80, warm-up 300 rounds (configura
 `machines`, `operators`, `operator_machines`, `rounds`, `bets`, `round_results` (incl. candidate costs and seed), `machine_ledger`, `machine_daily_totals`, `payout_config`, `result_rules`, `admin_users`, `audit_log`.
 
 ### 4.9 Dashboards
+
+> **Sprint 9A:** operators open the same web dashboard inside the desktop app (Home → Operator Dashboard): an isolated, sandboxed in-app window on `<backend>/dashboard/?embed=desktop`, operator accounts only. See `docs/sprint-09a-operator-dashboard-desktop.md`.
 - Operator: own machines; daily/weekly/monthly bet, won, net, payout %, retention %, band status, carry-forward.
 - Admin: all machines, all-machine payout analysis, band distribution, config and rule versions, machine registration.
 - Served by Fastify as a separate web admin surface (not the game; the game stays in Electron).

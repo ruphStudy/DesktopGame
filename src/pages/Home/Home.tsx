@@ -11,6 +11,7 @@ import {
 } from "../../components/GameIcons";
 import { useLicense, EXPIRY_WARNING_DAYS } from "../../app/LicenseContext";
 import { getMachineIdInfo } from "../Login/licenseClient";
+import { isOnlineMode } from "../../online/mode";
 
 function Home() {
   const navigate = useNavigate();
@@ -72,6 +73,12 @@ function Home() {
         )}
 
         <div className="home__header-actions">
+          {/* Online mode only (Sprint 9A): operator dashboard in an in-app window. */}
+          {isOnlineMode() && window.api?.dashboard && (
+            <NeonButton color="blue" className="home__action-btn" onClick={() => void window.api?.dashboard?.open()}>
+              Operator Dashboard
+            </NeonButton>
+          )}
           <NeonButton color="gold" className="home__action-btn" onClick={() => navigate("/settings")}>
             Settings
           </NeonButton>

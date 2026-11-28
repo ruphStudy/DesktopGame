@@ -15,10 +15,13 @@
     "migrate": "tsx src/db/migrate.ts",
     "migrate:sim": "tsx src/db/migrate.ts --sim",
     "admin:create": "tsx src/cli/createAdmin.ts",
-    "config:engine": "tsx src/cli/publishConfig.ts"
+    "config:engine": "tsx src/cli/publishConfig.ts",
+    "dashboard:build": "npm --prefix dashboard install && npm --prefix dashboard run build",
+    "dashboard:dev": "npm --prefix dashboard run dev"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.5",
+    "@fastify/static": "^8.3.0",
     "dotenv": "^16.4.5",
     "fastify": "^5.2.1",
     "jose": "^5.10.0",

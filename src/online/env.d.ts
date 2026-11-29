@@ -3,4 +3,5 @@
 interface ImportMetaEnv {
   readonly VITE_GAME_MODE?: string;
   readonly VITE_BACKEND_URL?: string;
+  readonly VITE_UI_PREVIEW?: string;
 }

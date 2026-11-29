@@ -20,6 +20,9 @@ export type LicenseState =
       expiresAt: string;
       games: GameType[];
       daysUntilExpiry: number;
+      /** Past expiry but inside the signed grace period. */
+      inGrace: boolean;
+      graceEndsAt?: string;
     }
   | {
       status: "invalid";
@@ -50,6 +53,8 @@ function toState(result: Awaited<ReturnType<typeof getLicenseStatus>>): LicenseS
       expiresAt: result.license.expiresAt,
       games: result.license.games as GameType[],
       daysUntilExpiry,
+      inGrace: result.license.inGrace === true,
+      graceEndsAt: result.license.graceEndsAt,
     };
   }
 
@@ -66,6 +71,14 @@ export function LicenseProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     void refresh();
+    // Re-check hourly (expiry/grace boundaries while the app stays open) and whenever the main
+    // process installs a renewed license or corrects the trusted clock.
+    const timer = window.setInterval(() => void refresh(), 60 * 60 * 1000);
+    const off = window.api?.license?.onChanged?.(() => void refresh());
+    return () => {
+      window.clearInterval(timer);
+      off?.();
+    };
   }, [refresh]);
 
   const canAccessGame = useCallback(

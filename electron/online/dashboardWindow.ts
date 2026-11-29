@@ -24,6 +24,12 @@ export function openOperatorDashboard(parent: BrowserWindow | null, isDev: boole
 
   const ses = session.fromPartition(PARTITION);
   ses.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
+  // Sprint 9B: only .license downloads (operator's own machine licenses) are allowed; Electron shows a save dialog.
+  if (!ses.listenerCount("will-download")) {
+    ses.on("will-download", (_e, item) => {
+      if (!/^GameZone-[0-9a-f-]{36}\.license$/i.test(item.getFilename())) item.cancel();
+    });
+  }
 
   const win = new BrowserWindow({
     width: parent?.getBounds().width ?? 1440,

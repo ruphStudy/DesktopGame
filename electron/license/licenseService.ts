@@ -1,7 +1,7 @@
 import fs from "fs";
 import crypto from "crypto";
 import { getSetting, setSetting } from "../database";
-import { getMachineId, formatMachineIdDisplay, normalizeMachineId } from "./machineId";
+import { getAcceptedMachineIds, getMachineId, formatMachineIdDisplay, normalizeMachineId } from "./machineId";
 import { LICENSE_PUBLIC_KEY_PEM } from "./publicKey";
 
 export interface OfflineLicense {
@@ -13,6 +13,10 @@ export interface OfflineLicense {
   plan: string;
   games: string[];
   signature: string;
+  /** 2 = signed validFrom + graceDays (canonical v2). Absent/1 = legacy canonical v1. */
+  formatVersion?: number;
+  validFrom?: string;
+  graceDays?: number;
 }
 
 export type LicenseErrorCode =
@@ -22,6 +26,8 @@ export type LicenseErrorCode =
   | "INVALID_SIGNATURE"
   | "WRONG_MACHINE"
   | "EXPIRED"
+  | "NOT_YET_VALID"
+  | "MACHINE_ID_UNAVAILABLE"
   | "CLOCK_ROLLBACK";
 
 export interface LicenseDetails {
@@ -30,6 +36,15 @@ export interface LicenseDetails {
   plan: string;
   games: string[];
   expiresAt: string;
+  /** Signed start (v2 licenses only). */
+  validFrom?: string;
+  /** Signed grace period after expiry, in days (0 = none). */
+  graceDays: number;
+  /** True when past expiresAt but inside the signed grace period. */
+  inGrace: boolean;
+  graceEndsAt?: string;
+  /** Which machine identity the license is bound to on this device. */
+  boundTo?: "STABLE" | "LEGACY";
 }
 
 export type LicenseValidationResult =
@@ -45,6 +60,8 @@ const SETTING_KEY_LAST_RUN_AT = "license.trustedTime.lastRunAt";
 // Small grace window so ordinary clock drift/NTP/DST adjustments never
 // falsely trip rollback detection.
 const CLOCK_ROLLBACK_TOLERANCE_MS = 5 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const MAX_GRACE_DAYS = 30;
 
 const REQUIRED_STRING_FIELDS: (keyof OfflineLicense)[] = [
   "licenseId",
@@ -78,7 +95,18 @@ function parseLicensePayload(raw: string): OfflineLicense | null {
 
   if (!Array.isArray(parsed.games) || !parsed.games.every((g) => typeof g === "string")) return null;
 
+  const formatVersion = parsed.formatVersion === undefined ? 1 : parsed.formatVersion;
+  if (formatVersion !== 1 && formatVersion !== 2) return null;
+  if (formatVersion === 2) {
+    if (typeof parsed.validFrom !== "string" || !Number.isFinite(Date.parse(parsed.validFrom))) return null;
+    const g = parsed.graceDays;
+    if (typeof g !== "number" || !Number.isInteger(g) || g < 0 || g > MAX_GRACE_DAYS) return null;
+  }
+
   return {
+    formatVersion,
+    validFrom: typeof parsed.validFrom === "string" ? parsed.validFrom : undefined,
+    graceDays: typeof parsed.graceDays === "number" ? parsed.graceDays : undefined,
     licenseId: parsed.licenseId as string,
     customerId: parsed.customerId as string,
     machineId: parsed.machineId as string,
@@ -90,10 +118,25 @@ function parseLicensePayload(raw: string): OfflineLicense | null {
   };
 }
 
-/** Stable serialization of every field except `signature`, independent of
- * how the source `.license` file ordered its JSON — this is exactly what
- * the (not-yet-built) generator tool signs, and what we re-verify here. */
+/** Stable serialization of every signed field, independent of how the source `.license` file
+ * ordered its JSON. Must stay byte-identical to tools/license-generator/canonical.js and
+ * server/src/licensing/signing.ts. v2 adds formatVersion, validFrom and graceDays; because
+ * formatVersion is itself signed, a v2 license cannot be downgraded to v1 (or vice versa). */
 function canonicalize(license: OfflineLicense): string {
+  if (license.formatVersion === 2) {
+    return JSON.stringify({
+      customerId: license.customerId,
+      expiresAt: license.expiresAt,
+      formatVersion: 2,
+      games: [...license.games].sort(),
+      graceDays: license.graceDays ?? 0,
+      issuedAt: license.issuedAt,
+      licenseId: license.licenseId,
+      machineId: license.machineId,
+      plan: license.plan,
+      validFrom: license.validFrom,
+    });
+  }
   const ordered = {
     customerId: license.customerId,
     expiresAt: license.expiresAt,
@@ -118,36 +161,46 @@ function verifySignature(license: OfflineLicense): boolean {
   }
 }
 
-function verifyMachineMatch(license: OfflineLicense): boolean {
-  // Compare through the one shared normalizer (same one used to generate
-  // and display the ID) so a hyphenated machineId copy-pasted from the
-  // activation screen still matches the canonical un-hyphenated form.
-  const currentMachineId = normalizeMachineId(getMachineId());
+/**
+ * Exact match only, against the IDs this device can prove right now: the stable v2 ID, or the
+ * live legacy fingerprint (so licenses issued before v2 keep working while it still matches).
+ * Never a fuzzy or partial match.
+ */
+function verifyMachineMatch(license: OfflineLicense): "STABLE" | "LEGACY" | "UNAVAILABLE" | null {
+  const { stable, legacy } = getAcceptedMachineIds();
   const licenseMachineId = normalizeMachineId(license.machineId);
-  const matches = currentMachineId === licenseMachineId;
-
-  if (!matches) {
-    // Machine IDs are already shown on-screen to the user (not secret), so
-    // logging the normalized values — never the signature/private key — is
-    // safe and is the minimal info needed to diagnose an activation report.
-    console.error(
-      `[license] Machine ID mismatch — license: ${licenseMachineId || "(empty)"}, this device: ${currentMachineId || "(empty)"}`,
-    );
-  }
-
-  return matches;
+  if (stable && licenseMachineId === stable) return "STABLE";
+  if (licenseMachineId === legacy) return "LEGACY";
+  // Machine IDs are shown on-screen (not secret); logging them helps diagnose activation reports.
+  console.error(`[license] Machine ID mismatch — license: ${licenseMachineId || "(empty)"}, this device: ${stable ?? "(stable ID unavailable)"}`);
+  return stable ? null : "UNAVAILABLE";
 }
 
-function verifyNotExpired(license: OfflineLicense, now: number): boolean {
+/** Expiry with the signed grace period (v2 only; legacy licenses have none). */
+function checkPeriod(license: OfflineLicense, now: number): "OK" | "GRACE" | "EXPIRED" | "NOT_YET_VALID" {
   const expiresAtMs = Date.parse(license.expiresAt);
   const issuedAtMs = Date.parse(license.issuedAt);
-  if (!Number.isFinite(expiresAtMs) || !Number.isFinite(issuedAtMs)) return false;
-  if (issuedAtMs > expiresAtMs) return false;
-  return now <= expiresAtMs;
+  if (!Number.isFinite(expiresAtMs) || !Number.isFinite(issuedAtMs)) return "EXPIRED";
+  if (issuedAtMs > expiresAtMs) return "EXPIRED";
+  if (license.formatVersion === 2) {
+    const validFromMs = Date.parse(license.validFrom ?? "");
+    if (!Number.isFinite(validFromMs) || validFromMs > expiresAtMs) return "EXPIRED";
+    if (now < validFromMs) return "NOT_YET_VALID";
+  }
+  if (now <= expiresAtMs) return "OK";
+  const grace = license.formatVersion === 2 ? license.graceDays ?? 0 : 0;
+  return grace > 0 && now <= expiresAtMs + grace * DAY_MS ? "GRACE" : "EXPIRED";
 }
 
-function toDetails(license: OfflineLicense): LicenseDetails {
+function toDetails(license: OfflineLicense, extra: { inGrace?: boolean; boundTo?: "STABLE" | "LEGACY" } = {}): LicenseDetails {
+  const graceDays = license.formatVersion === 2 ? license.graceDays ?? 0 : 0;
+  const expiresAtMs = Date.parse(license.expiresAt);
   return {
+    validFrom: license.formatVersion === 2 ? license.validFrom : undefined,
+    graceDays,
+    inGrace: extra.inGrace ?? false,
+    graceEndsAt: graceDays > 0 && Number.isFinite(expiresAtMs) ? new Date(expiresAtMs + graceDays * DAY_MS).toISOString() : undefined,
+    boundTo: extra.boundTo,
     licenseId: license.licenseId,
     customerId: license.customerId,
     plan: license.plan,
@@ -190,15 +243,50 @@ function checkAndAdvanceTrustedTime(now: number): { rollbackDetected: boolean } 
  * startup validation and license import share this one path. */
 function validateLicenseAt(license: OfflineLicense, now: number, rollbackDetected: boolean): LicenseValidationResult {
   if (!verifySignature(license)) return { valid: false, error: "INVALID_SIGNATURE" };
-  if (!verifyMachineMatch(license)) return { valid: false, error: "WRONG_MACHINE" };
-  if (rollbackDetected) return { valid: false, error: "CLOCK_ROLLBACK", license: toDetails(license) };
-  if (!verifyNotExpired(license, now)) return { valid: false, error: "EXPIRED", license: toDetails(license) };
-  return { valid: true, license: toDetails(license) };
+  const bound = verifyMachineMatch(license);
+  if (bound === "UNAVAILABLE") return { valid: false, error: "MACHINE_ID_UNAVAILABLE" };
+  if (!bound) return { valid: false, error: "WRONG_MACHINE" };
+  if (rollbackDetected) return { valid: false, error: "CLOCK_ROLLBACK", license: toDetails(license, { boundTo: bound }) };
+  const period = checkPeriod(license, now);
+  if (period === "NOT_YET_VALID") return { valid: false, error: "NOT_YET_VALID", license: toDetails(license, { boundTo: bound }) };
+  if (period === "EXPIRED") return { valid: false, error: "EXPIRED", license: toDetails(license, { boundTo: bound }) };
+  return { valid: true, license: toDetails(license, { inGrace: period === "GRACE", boundTo: bound }) };
 }
 
-export function getMachineIdInfo(): { machineId: string; display: string } {
+/**
+ * Clock recovery using authenticated server time (terminal token over the backend connection).
+ * If this PC's clock now agrees with the server, a stale "future" high-water mark left by an
+ * earlier wrong clock is reset to the real time, clearing a false CLOCK_ROLLBACK. If the local
+ * clock disagrees with the server, nothing changes (a rolled-back clock is never accepted).
+ */
+export function reconcileTrustedTime(serverTimeMs: number): { reset: boolean; skewMs: number } {
+  const now = Date.now();
+  const skewMs = now - serverTimeMs;
+  if (!Number.isFinite(serverTimeMs) || Math.abs(skewMs) > CLOCK_ROLLBACK_TOLERANCE_MS) return { reset: false, skewMs };
+  const storedHighest = safeParseEpochMs(getSetting(SETTING_KEY_HIGHEST_TRUSTED_TIME));
+  const trusted = Math.max(now, serverTimeMs);
+  if (storedHighest !== null && storedHighest > trusted + CLOCK_ROLLBACK_TOLERANCE_MS) {
+    setSetting(SETTING_KEY_HIGHEST_TRUSTED_TIME, String(trusted));
+    setSetting(SETTING_KEY_LAST_RUN_AT, String(now));
+    console.warn(`[license] Trusted-time mark ${new Date(storedHighest).toISOString()} was ahead of server time; reset.`);
+    return { reset: true, skewMs };
+  }
+  return { reset: false, skewMs };
+}
+
+/** Machine binding + expiry of the installed license, for renewal scheduling (no side effects). */
+export function installedLicenseSummary(): { licenseId: string; expiresAtMs: number; boundTo: "STABLE" | "LEGACY" | null } | null {
+  const raw = getSetting(SETTING_KEY_PAYLOAD);
+  const license = raw ? parseLicensePayload(raw) : null;
+  if (!license) return null;
+  const { stable, legacy } = getAcceptedMachineIds();
+  const id = normalizeMachineId(license.machineId);
+  return { licenseId: license.licenseId, expiresAtMs: Date.parse(license.expiresAt) || 0, boundTo: stable && id === stable ? "STABLE" : id === legacy ? "LEGACY" : null };
+}
+
+export function getMachineIdInfo(): { machineId: string; display: string; available: boolean } {
   const machineId = getMachineId();
-  return { machineId, display: formatMachineIdDisplay(machineId) };
+  return { machineId, display: machineId ? formatMachineIdDisplay(machineId) : "Unavailable", available: !!machineId };
 }
 
 /** Re-validates whatever license is currently persisted (called on every

@@ -4,6 +4,7 @@ import type { Pool } from "../db/pool.js";
 import { withTransaction } from "../db/tx.js";
 import { ApiError, Errors } from "../http/errors.js";
 import type { RealtimeHub } from "../realtime/hub.js";
+import { linkLicensesToMachine } from "../licensing/service.js";
 
 export const ACTIVATION_CODE_TTL_HOURS = 24;
 
@@ -18,9 +19,13 @@ export interface MachineRow {
   lastSeenAt: string | null;
   disabledAt: string | null;
   createdAt: string;
+  /** 1 = legacy hardware fingerprint, 2 = stable OS machine ID. */
+  identityVersion: number;
+  identityMigratedAt: string | null;
 }
 
-const SELECT_MACHINE = `SELECT id, machine_code, name, operator_id, status, is_online, activated_at, last_seen_at, disabled_at, created_at FROM machines`;
+const SELECT_MACHINE = `SELECT id, machine_code, name, operator_id, status, is_online, activated_at, last_seen_at, disabled_at, created_at,
+       identity_version, identity_migrated_at FROM machines`;
 
 function toMachine(r: Record<string, unknown>): MachineRow {
   const iso = (v: unknown) => (v ? (v as Date).toISOString() : null);
@@ -35,6 +40,8 @@ function toMachine(r: Record<string, unknown>): MachineRow {
     lastSeenAt: iso(r.last_seen_at),
     disabledAt: iso(r.disabled_at),
     createdAt: iso(r.created_at) as string,
+    identityVersion: Number(r.identity_version ?? 1),
+    identityMigratedAt: iso(r.identity_migrated_at),
   };
 }
 
@@ -72,13 +79,17 @@ export async function registerMachine(
   // Same format as electron/license/machineId.ts: 12 hex chars (display form XXXX-XXXX-XXXX).
   if (!/^[A-F0-9]{12}$/.test(code)) throw new ApiError(400, "VALIDATION_FAILED", "machineCode must be the 12-character license machine ID");
   return withTransaction(pool, async (tx) => {
+    const { rowCount: usedAsLegacy } = await tx.query("SELECT 1 FROM machines WHERE legacy_machine_code = $1", [code]);
+    if (usedAsLegacy) throw Errors.conflict("MACHINE_EXISTS", "machine already registered (previous machine ID)");
     const { rows } = await tx.query(
       `INSERT INTO machines (machine_code, name, operator_id) VALUES ($1, $2, $3)
        ON CONFLICT (machine_code) DO NOTHING RETURNING id`,
       [code, input.name.trim(), input.operatorId],
     );
     if (!rows[0]) throw Errors.conflict("MACHINE_EXISTS", "machine already registered");
-    await writeAudit(tx, actor, "machine.register", "machine", rows[0].id, null, { ...input, machineCode: code });
+    // Sprint 9B: attach any previously imported (legacy) licenses for this machine ID.
+    const linked = await linkLicensesToMachine(tx, { id: rows[0].id, machineCode: code, operatorId: input.operatorId });
+    await writeAudit(tx, actor, "machine.register", "machine", rows[0].id, null, { ...input, machineCode: code, linkedLicenses: linked });
     const { rows: m } = await tx.query(`${SELECT_MACHINE} WHERE id = $1`, [rows[0].id]);
     return toMachine(m[0]);
   });
@@ -151,9 +162,12 @@ export async function revokeActivationCodes(pool: Pool, actor: Actor, machineId:
 export async function activateTerminal(
   pool: Pool,
   hub: RealtimeHub,
-  input: { machineCode: string; activationCode: string },
+  input: { machineCode: string; legacyMachineCode?: string; activationCode: string },
 ): Promise<{ terminalId: string; terminalSecret: string; machineName: string }> {
   const machineCode = normalizeMachineCode(input.machineCode);
+  // Terminals on the stable machine ID also send their legacy fingerprint so a machine registered
+  // before identity v2 can still be activated; the activation code remains the credential.
+  const legacyCode = input.legacyMachineCode ? normalizeMachineCode(input.legacyMachineCode) : null;
   const codeHash = sha256(normalizeActivationCode(input.activationCode));
   const secret = randomToken("ts");
   const invalid = () => new ApiError(401, "ACTIVATION_INVALID", "activation code invalid or expired");
@@ -163,9 +177,11 @@ export async function activateTerminal(
       `SELECT m.id, m.name, m.status, c.id AS code_id, c.code_hash, c.expires_at
          FROM machines m
          JOIN machine_activation_codes c ON c.machine_id = m.id AND c.used_at IS NULL AND c.revoked_at IS NULL
-        WHERE m.machine_code = $1
+        WHERE m.machine_code = $1 OR (m.identity_version = 1 AND $2::text IS NOT NULL AND m.machine_code = $2::text)
+        ORDER BY (m.machine_code = $1) DESC
+        LIMIT 1
         FOR UPDATE OF m, c`,
-      [machineCode],
+      [machineCode, legacyCode],
     );
     const r = rows[0];
     if (!r || !safeEqualHex(r.code_hash, codeHash) || (r.expires_at as Date).getTime() <= Date.now()) throw invalid();

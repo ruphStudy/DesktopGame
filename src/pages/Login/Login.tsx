@@ -6,6 +6,7 @@ import NeonButton from "../../components/NeonButton";
 import { getMachineIdInfo, selectLicenseFile, importLicenseFile } from "./licenseClient";
 import { describeLicenseError } from "../../types/license";
 import { useLicense, EXPIRY_WARNING_DAYS } from "../../app/LicenseContext";
+import { isOnlineMode } from "../../online/mode";
 
 function basename(filePath: string): string {
   return filePath.split(/[\\/]/).pop() ?? filePath;
@@ -73,6 +74,25 @@ function Login() {
     }
   }
 
+  // Online mode (Sprint 9B): an activated terminal can fetch its renewed license from the game server.
+  const canSync = isOnlineMode() && !!window.api?.terminal?.syncLicense;
+  async function handleSyncLicense() {
+    setImportError(null);
+    setImporting(true);
+    const r = await window.api!.terminal!.syncLicense!();
+    setImporting(false);
+    if (!r.ok) {
+      setImportError(r.code === "NOT_ACTIVATED" ? "This terminal is not activated online. Import a license file instead." : r.code === "NETWORK_ERROR" ? "Cannot reach the game server." : `Could not get a renewed license (${r.code}).`);
+      return;
+    }
+    if (!r.updated) {
+      setImportError(r.serverState.valid ? "No newer license on the game server." : "No valid license on the game server yet. Ask the administrator to renew it.");
+      return;
+    }
+    await refresh();
+    navigate("/home");
+  }
+
   const isRenewal = state.status === "invalid" && state.license !== undefined;
 
   const statusHeadline =
@@ -81,7 +101,9 @@ function Login() {
       : state.status === "unavailable"
         ? "NO LICENSE"
         : state.status === "valid"
-          ? "ACTIVE"
+          ? state.inGrace
+            ? "GRACE PERIOD"
+            : "ACTIVE"
           : state.error === "NO_LICENSE"
             ? "NO LICENSE"
             : state.error === "EXPIRED"
@@ -90,11 +112,17 @@ function Login() {
                 ? "WRONG DEVICE"
                 : state.error === "CLOCK_ROLLBACK"
                   ? "CLOCK CHANGE DETECTED"
-                  : "INVALID LICENSE";
+                  : state.error === "NOT_YET_VALID"
+                    ? "NOT YET ACTIVE"
+                    : state.error === "MACHINE_ID_UNAVAILABLE"
+                      ? "MACHINE ID UNAVAILABLE"
+                      : "INVALID LICENSE";
 
   const statusDetail =
     state.status === "valid"
-      ? state.daysUntilExpiry <= EXPIRY_WARNING_DAYS
+      ? state.inGrace
+        ? `License expired. Grace period ends ${state.graceEndsAt ? new Date(state.graceEndsAt).toLocaleString() : "soon"} — renew now.`
+        : state.daysUntilExpiry <= EXPIRY_WARNING_DAYS
         ? `License expires in ${Math.max(state.daysUntilExpiry, 0)} day${state.daysUntilExpiry === 1 ? "" : "s"}.`
         : null
       : state.status === "invalid"
@@ -153,6 +181,11 @@ function Login() {
           <NeonButton color="purple" onClick={handleImportLicense} disabled={importing}>
             {importing ? "Importing..." : isRenewal ? "Import New License" : "Import License"}
           </NeonButton>
+          {canSync && (
+            <NeonButton color="blue" onClick={() => void handleSyncLicense()} disabled={importing}>
+              Get Renewed License from Game Server
+            </NeonButton>
+          )}
         </div>
       </NeonPanel>
     </div>

@@ -15,6 +15,8 @@ import {
   type PublicConfig,
   type RoundResultEvt,
   type RoundSettledEvt,
+  type RoundHistoryRange,
+  type RoundHistoryRes,
   type RoundSnapshot,
   type RoundStateEvt,
   type SessionEndedEvt,
@@ -37,6 +39,9 @@ export interface TerminalBridge {
   activate(code: string): Promise<Result<{ machineName: string }>>;
   getToken(force?: boolean): Promise<Result<{ token: string; expiresAt: number; refreshAfter: number }>>;
   request(op: string, args?: unknown): Promise<Result<any>>;
+  // Sprint 9B (optional in older preloads)
+  activateWithLicense?(): Promise<Result<{ machineName: string }>>;
+  syncLicense?(): Promise<Result<{ updated: boolean; serverState: { valid: boolean; reason?: string } }>>;
 }
 
 export interface KeyValueStore {
@@ -52,7 +57,7 @@ export interface RulesDto {
   body: string;
 }
 
-export type ConnectionPhase = "INIT" | "NEEDS_ACTIVATION" | "CONNECTING" | "CONNECTED" | "DISCONNECTED" | "TERMINAL_DISABLED" | "REPLACED";
+export type ConnectionPhase = "INIT" | "NEEDS_ACTIVATION" | "CONNECTING" | "CONNECTED" | "DISCONNECTED" | "TERMINAL_DISABLED" | "LICENSE_INVALID" | "REPLACED";
 
 export interface SpinInfo {
   roundId: string;
@@ -108,6 +113,10 @@ export const NOTICE_TEXT: Record<string, string> = {
   ACTIVATION_INVALID: "Activation code is invalid or expired.",
   TERMINAL_DISABLED: "This terminal has been disabled by the administrator.",
   TIMEOUT: "The server did not respond in time.",
+  LICENSE_INVALID: "This machine's license is not valid on the game server (expired, revoked or reassigned). Renew it, then press Check license.",
+  LICENSE_ACTIVATION_INVALID: "The installed license is not registered for this machine on the game server.",
+  ACTIVATION_CODE_REQUIRED: "This machine was activated before. Enter an activation code from the operator dashboard.",
+  NO_LICENSE: "No license is installed on this machine.",
 };
 
 function uuid(): string {
@@ -188,6 +197,36 @@ export class OnlineSpinnerController {
     this.set({ terminal, machineName: terminal.machineName });
     void this.loadRules();
     if (!terminal.activated) return this.set({ connection: "NEEDS_ACTIVATION" });
+    void this.bridge.syncLicense?.(); // picks up a renewed license in the background
+    this.connect();
+  }
+
+  /** Sprint 9B: first activation with the installed machine license (no manual code). */
+  async activateWithLicense(): Promise<boolean> {
+    if (!this.bridge.activateWithLicense) return false;
+    this.set({ busy: true });
+    const res = await this.bridge.activateWithLicense();
+    this.set({ busy: false });
+    if (!res.ok) {
+      this.notice(res.code);
+      return false;
+    }
+    this.notice(null);
+    const terminal = await this.bridge.getStatus();
+    this.set({ terminal, machineName: res.machineName, connection: "CONNECTING" });
+    this.connect();
+    return true;
+  }
+
+  /** Sprint 9B: installs a renewal from the server and reconnects once the server license is valid. */
+  async checkLicense(): Promise<void> {
+    if (!this.bridge.syncLicense) return;
+    this.set({ busy: true });
+    const res = await this.bridge.syncLicense();
+    this.set({ busy: false });
+    if (!res.ok) return this.notice(res.code);
+    if (!res.serverState.valid) return this.notice("LICENSE_INVALID");
+    this.notice(null);
     this.connect();
   }
 
@@ -243,14 +282,14 @@ export class OnlineSpinnerController {
     socket.on("connect", () => void this.onConnected());
     socket.on("disconnect", (reason) => {
       if (this.stopped) return;
-      if (this.state.connection === "REPLACED" || this.state.connection === "TERMINAL_DISABLED" || this.state.connection === "NEEDS_ACTIVATION") return;
+      if (["REPLACED", "TERMINAL_DISABLED", "NEEDS_ACTIVATION", "LICENSE_INVALID"].includes(this.state.connection)) return;
       this.set({ connection: "DISCONNECTED" });
       // Server-initiated disconnects (e.g. expired token) are not retried by Socket.IO itself.
       if (reason === "io server disconnect") setTimeout(() => socket.connect(), 1000);
     });
     socket.on("connect_error", (err) => {
       const code = (err as Error & { data?: { code?: string } }).data?.code ?? err.message;
-      if (code === "TERMINAL_DISABLED") return this.onTokenFailure("TERMINAL_DISABLED");
+      if (code === "TERMINAL_DISABLED" || code === "LICENSE_INVALID") return this.onTokenFailure(code);
       if (this.state.connection !== "NEEDS_ACTIVATION") this.set({ connection: "DISCONNECTED" });
     });
     socket.on(S2C.roundState, (e: RoundStateEvt) => this.onRound(e.round));
@@ -264,7 +303,8 @@ export class OnlineSpinnerController {
       this.notice(e.reason === "IDLE_TIMEOUT" ? "SESSION_EXPIRED" : "SESSION_EXPIRED");
     });
     // Revoked: confirm with the server (bypassing the token cache) so main wipes the stale credentials.
-    socket.on(S2C.terminalDisabled, () => {
+    socket.on(S2C.terminalDisabled, (e?: { reason?: string }) => {
+      if (e?.reason === "LICENSE_INVALID") return this.onTokenFailure("LICENSE_INVALID");
       void this.bridge.getToken(true).then((t) => this.onTokenFailure(t.ok ? "TERMINAL_DISABLED" : t.code === "NETWORK_ERROR" ? "TERMINAL_DISABLED" : t.code));
     });
     socket.on(S2C.connectionReplaced, () => {
@@ -274,10 +314,11 @@ export class OnlineSpinnerController {
   }
 
   private onTokenFailure(code: string): void {
-    if (code === "NOT_ACTIVATED" || code === "TERMINAL_DISABLED") {
+    if (code === "NOT_ACTIVATED" || code === "TERMINAL_DISABLED" || code === "LICENSE_INVALID") {
       this.socket?.disconnect();
       this.setSession(null);
-      this.set({ connection: code === "TERMINAL_DISABLED" ? "TERMINAL_DISABLED" : "NEEDS_ACTIVATION", player: null, balance: null });
+      const connection = code === "NOT_ACTIVATED" ? "NEEDS_ACTIVATION" : code;
+      this.set({ connection, player: null, balance: null });
       this.notice(code);
       void this.bridge.getStatus().then((terminal) => this.set({ terminal }));
     }
@@ -418,6 +459,11 @@ export class OnlineSpinnerController {
     this.store.set(RULES_KEY, String(v));
     this.set({ rulesAcceptedVersion: v });
   }
+  /** Settled-round history (server-paged, accounting timezone). Read-only. */
+  roundHistory(params: { range: RoundHistoryRange | "recent"; cursor?: number; limit?: number; q?: string }): Promise<Result<RoundHistoryRes>> {
+    return this.bridge.request("roundHistory", params);
+  }
+
   verify(roundId: string): Promise<Result<any>> {
     return this.bridge.request("verification", { roundId });
   }

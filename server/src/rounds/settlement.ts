@@ -26,7 +26,7 @@ export function strategyParams(cfg: PayoutConfig): StrategyParams {
  * and warm-up progress commit together, or the whole thing rolls back and the
  * round stays RESOLVING to be retried (same seed → same result).
  */
-export function createSettlementResolution(opts: { accountingTz: string }): RoundResolution {
+export function createSettlementResolution(opts: { accountingTz: string; /** Simulation clock (Sprint 10); defaults to wall time. */ now?: () => Date }): RoundResolution {
   return {
     async resolve(tx: PoolClient, round: RoundRow, cfg: PayoutConfig): Promise<ResolvedOutcome | null> {
       // Already resolved (defensive; result and phase change normally commit together).
@@ -102,7 +102,7 @@ export function createSettlementResolution(opts: { accountingTz: string }): Roun
       }
 
       // Machine accounting (participating machines only; empty rounds write nothing).
-      const accountDay = accountDayOf(new Date(), opts.accountingTz);
+      const accountDay = accountDayOf(opts.now ? opts.now() : new Date(), opts.accountingTz);
       for (const [machineId, t] of [...perMachine.entries()].sort(([a], [b]) => (a < b ? -1 : 1))) {
         const expectedWon = input.machines.find((x) => x.machineId === machineId)!.bets[winningNumber - cfg.numbers.min] * cfg.multiplier;
         if (expectedWon !== t.won) throw new Error(`payout mismatch for machine ${machineId}`);

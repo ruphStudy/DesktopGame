@@ -31,12 +31,12 @@ export async function registerDashboardStatic(app: FastifyInstance): Promise<voi
     index: ["index.html"],
     // Hashed assets are immutable; index.html is always revalidated.
     setHeaders: (res, file) => {
-      res.setHeader("Cache-Control", file.endsWith("index.html") ? "no-cache" : "public, max-age=31536000, immutable");
-      res.setHeader("X-Content-Type-Options", "nosniff");
-      res.setHeader("X-Frame-Options", "DENY");
-      res.setHeader(
+      res.header("Cache-Control", file.endsWith("index.html") ? "no-cache" : "public, max-age=31536000, immutable");
+      res.header("X-Content-Type-Options", "nosniff");
+      res.header("X-Frame-Options", "DENY");
+      res.header(
         "Content-Security-Policy",
-        "default-src 'self'; connect-src 'self' ws: wss:; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'",
+        "default-src 'self'; connect-src 'self' ws: wss:; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
       );
     },
   });

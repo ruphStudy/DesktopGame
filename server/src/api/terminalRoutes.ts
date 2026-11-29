@@ -25,7 +25,11 @@ export interface TerminalRouteDeps {
   tokens: TerminalTokens;
   hub: RealtimeHub;
   playerIdleMinutes: number;
+  /** IANA zone for accounting days (ACCOUNTING_TZ); history days and times use it. */
+  accountingTz?: string;
 }
+
+const HISTORY_DAYS = { today: 1, "7d": 7, "30d": 30 } as const;
 
 /** Terminal-facing REST: activation, tokens, player login/logout, wallet, time. */
 export function registerTerminalRoutes(app: FastifyInstance, deps: TerminalRouteDeps): void {
@@ -47,7 +51,9 @@ export function registerTerminalRoutes(app: FastifyInstance, deps: TerminalRoute
   app.get("/api/v1/time", async () => ({ serverTime: Date.now() }));
 
   app.post("/api/v1/terminals/activate", async (req) => {
-    const body = z.object({ machineCode: z.string().min(1).max(64), activationCode: z.string().min(1).max(64) }).parse(req.body);
+    const body = z
+      .object({ machineCode: z.string().min(1).max(64), legacyMachineCode: z.string().min(1).max(64).optional(), activationCode: z.string().min(1).max(64) })
+      .parse(req.body);
     return activateTerminal(pool, hub, body);
   });
 
@@ -77,6 +83,43 @@ export function registerTerminalRoutes(app: FastifyInstance, deps: TerminalRoute
     if (!rows[0]) throw Errors.notFound("rules");
     const r = rows[0];
     return { ruleVersion: r.version, configVersion: r.config_version, engine: r.engine ?? "UNIFORM_RANDOM_V1", title: r.title, body: r.body, publishedAt: r.published_at };
+  });
+
+  // Settled-round history for the terminal (newest first, keyset-paged by round number).
+  // range=recent ignores dates (latest N); today/7d/30d are accounting days in accountingTz.
+  app.get("/api/v1/rounds/history", { preHandler: terminalGuard }, async (req) => {
+    const q = z
+      .object({
+        range: z.enum(["recent", "today", "7d", "30d"]).default("today"),
+        cursor: z.coerce.number().int().positive().optional(),
+        limit: z.coerce.number().int().min(1).max(100).default(50),
+        q: z.string().regex(/^[0-9a-fA-F-]{1,36}$/).optional(),
+      })
+      .parse(req.query);
+    const tz = deps.accountingTz ?? "UTC";
+    const days = q.range === "recent" ? null : HISTORY_DAYS[q.range];
+    const { rows } = await pool.query(
+      `SELECT id, round_number, winning_number, settled_at,
+              to_char((settled_at AT TIME ZONE $1)::date, 'YYYY-MM-DD') AS account_day
+         FROM rounds
+        WHERE phase = 'SETTLED' AND winning_number IS NOT NULL
+          AND ($2::int IS NULL OR settled_at >= ((((now() AT TIME ZONE $1)::date - ($2::int - 1))::timestamp) AT TIME ZONE $1))
+          AND ($3::bigint IS NULL OR round_number < $3::bigint)
+          AND ($4::text IS NULL OR round_number::text LIKE $4 || '%' OR id::text LIKE lower($4) || '%'
+               OR (length($4) <= 2 AND winning_number::text = $4))
+        ORDER BY round_number DESC
+        LIMIT $5`,
+      [tz, days, q.cursor ?? null, q.q ?? null, q.limit + 1],
+    );
+    const more = rows.length > q.limit;
+    const items = rows.slice(0, q.limit).map((r) => ({
+      roundId: r.id as string,
+      roundNumber: Number(r.round_number),
+      winningNumber: Number(r.winning_number),
+      settledAt: new Date(r.settled_at).getTime(),
+      accountDay: String(r.account_day),
+    }));
+    return { timeZone: tz, range: q.range, items, nextCursor: more ? items[items.length - 1].roundNumber : null };
   });
 
   // Public fairness check: seed revealed only after the round is SETTLED.

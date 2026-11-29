@@ -16,6 +16,8 @@ export interface GameZoneApi {
     getStatus: () => Promise<LicenseValidationResult>;
     selectFile: () => Promise<string | null>;
     import: (filePath: string) => Promise<LicenseValidationResult>;
+    /** Optional: absent in older preload builds. Returns an unsubscribe function. */
+    onChanged?: (cb: () => void) => () => void;
   };
   /** Online terminal (Sprint 7). Optional: absent in older preload builds. */
   terminal?: TerminalApi;
@@ -42,6 +44,10 @@ export interface TerminalApi {
   getToken: (force?: boolean) => Promise<IpcResult<{ token: string; expiresAt: number; refreshAfter: number }>>;
   deactivate: () => Promise<IpcResult<object>>;
   request: (op: "playerLogin" | "playerLogout" | "wallet" | "rules" | "verification", args?: unknown) => Promise<IpcResult<any>>;
+  /** Sprint 9B: first activation using the installed machine license (optional in older preloads). */
+  activateWithLicense?: () => Promise<IpcResult<{ machineName: string }>>;
+  /** Sprint 9B: installs a renewed license from the server; returns the server-side license state. */
+  syncLicense?: () => Promise<IpcResult<{ updated: boolean; serverState: { valid: boolean; reason?: string; expiresAt?: string } }>>;
 }
 
 declare global {

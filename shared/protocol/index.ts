@@ -83,6 +83,7 @@ export type ErrorCode =
   | "PLAYER_REQUIRED"
   | "SESSION_EXPIRED"
   | "TERMINAL_DISABLED"
+  | "LICENSE_INVALID"
   | "NOT_AUTHENTICATED"
   | "INVALID_CREDENTIALS"
   | "PLAYER_LOCKED"
@@ -188,6 +189,10 @@ export interface RoundResultEvt {
   spinDurationMs: number;
   ruleVersion: number;
 }
+/** GET /api/v1/rounds/history — settled rounds, newest first, days in the accounting timezone. */
+export type RoundHistoryRange = "today" | "7d" | "30d";
+export interface RoundHistoryItem { roundId: string; roundNumber: number; winningNumber: number; settledAt: number; accountDay: string }
+export interface RoundHistoryRes { timeZone: string; range: RoundHistoryRange | "recent"; items: RoundHistoryItem[]; nextCursor: number | null }
 export interface RoundSettledEvt { roundId: string; winningNumber: number; myWins: WinDto[]; balance: number | null }
 export type SessionEndReason = "LOGOUT" | "IDLE_TIMEOUT" | "LOGGED_IN_ELSEWHERE" | "REPLACED" | "DISABLED";
 export interface SessionEndedEvt { reason: SessionEndReason }

@@ -1,5 +1,6 @@
 import { Navigate, Outlet } from "react-router-dom";
 import { useLicense } from "./LicenseContext";
+import LicenseExpiryBanner from "./LicenseExpiryBanner";
 
 /** Guards every protected route (Home, games, Settings) so none of them are
  * reachable by direct/manual navigation without a currently valid license —
@@ -11,7 +12,12 @@ function LicenseGate() {
 
   if (state.status === "checking") return null;
   if (state.status === "invalid") return <Navigate to="/login" replace />;
-  return <Outlet />;
+  return (
+    <>
+      <LicenseExpiryBanner />
+      <Outlet />
+    </>
+  );
 }
 
 export default LicenseGate;

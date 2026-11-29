@@ -1,6 +1,7 @@
-import { app, BrowserWindow, ipcMain, dialog, Menu } from "electron";
+import { app, BrowserWindow, ipcMain, dialog, Menu, session, type IpcMainInvokeEvent } from "electron";
 import path from "path";
 import fs from "fs";
+import { pathToFileURL } from "url";
 import {
   initDatabase,
   closeDatabase,
@@ -20,6 +21,9 @@ import {
   getTerminalStatus,
   setBackendUrl,
   terminalRequest,
+  activateWithLicense,
+  syncLicense,
+  startLicenseWatcher,
 } from "./online/terminal";
 import { openOperatorDashboard } from "./online/dashboardWindow";
 
@@ -41,9 +45,28 @@ if (!gotSingleInstanceLock) {
     existing.focus();
   });
 
+  // Sprint 11: production navigation is pinned to the bundled index.html itself (hash routes only),
+  // not to any file:// URL.
+  const PROD_INDEX_URL = pathToFileURL(path.join(__dirname, "../dist/index.html")).href;
   function isAllowedNavigationUrl(url: string): boolean {
-    if (isDev) return url.startsWith(DEV_SERVER_ORIGIN);
-    return url.startsWith("file://");
+    if (isDev) return url === DEV_SERVER_ORIGIN || url.startsWith(DEV_SERVER_ORIGIN + "/");
+    return url === PROD_INDEX_URL || url.startsWith(PROD_INDEX_URL + "#");
+  }
+
+  // Game windows (the only ones with the preload bridge). IPC from any other sender is ignored.
+  const gameWindowIds = new Set<number>();
+  function isTrustedSender(event: IpcMainInvokeEvent): boolean {
+    const frameUrl = event.senderFrame?.url ?? "";
+    return gameWindowIds.has(event.sender.id) && event.senderFrame === event.sender.mainFrame && isAllowedNavigationUrl(frameUrl);
+  }
+  function secureHandle(channel: string, handler: (event: IpcMainInvokeEvent, ...args: any[]) => unknown): void {
+    ipcMain.handle(channel, (event, ...args) => {
+      if (!isTrustedSender(event)) {
+        console.error(`[ipc] rejected ${channel} from untrusted sender`);
+        throw new Error("untrusted IPC sender");
+      }
+      return handler(event, ...args);
+    });
   }
 
   function isValidNonEmptyString(value: unknown, maxLength = MAX_IPC_STRING_LENGTH): value is string {
@@ -98,6 +121,10 @@ if (!gotSingleInstanceLock) {
       },
     });
 
+    gameWindowIds.add(win.webContents.id);
+    const wcId = win.webContents.id;
+    win.on("closed", () => gameWindowIds.delete(wcId));
+
     // Renderer never opens new windows/popups — deny them all rather than
     // letting arbitrary content spawn a browser window.
     win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
@@ -108,6 +135,9 @@ if (!gotSingleInstanceLock) {
       if (!isAllowedNavigationUrl(url)) {
         event.preventDefault();
       }
+    });
+    win.webContents.on("will-redirect", (event, url) => {
+      if (!isAllowedNavigationUrl(url)) event.preventDefault();
     });
 
     if (isDev) {
@@ -142,28 +172,28 @@ if (!gotSingleInstanceLock) {
   // its own input shape before touching the database/filesystem so a
   // malformed or hostile renderer message can't reach them unchecked.
   function registerIpcHandlers(): void {
-    ipcMain.handle("db:saveRoundHistory", (_event, record: unknown) => {
+    secureHandle("db:saveRoundHistory", (_event, record: unknown) => {
       if (!isValidRoundHistoryRecord(record)) return false;
       return saveRoundHistory(record);
     });
 
-    ipcMain.handle("db:getRecentRoundHistory", (_event, gameType: unknown, limit: unknown) => {
+    secureHandle("db:getRecentRoundHistory", (_event, gameType: unknown, limit: unknown) => {
       if (!isValidNonEmptyString(gameType)) return [];
       const safeLimit = typeof limit === "number" && Number.isFinite(limit) ? Math.max(1, Math.min(limit, 100)) : 10;
       return getRecentRoundHistory(gameType, safeLimit);
     });
 
-    ipcMain.handle("db:clearRoundHistory", (_event, gameType: unknown) => {
+    secureHandle("db:clearRoundHistory", (_event, gameType: unknown) => {
       if (!isValidNonEmptyString(gameType)) return false;
       return clearRoundHistory(gameType);
     });
 
-    ipcMain.handle("db:getSetting", (_event, key: unknown) => {
+    secureHandle("db:getSetting", (_event, key: unknown) => {
       if (!isValidNonEmptyString(key) || isReservedOnlineKey(key)) return null;
       return getSetting(key);
     });
 
-    ipcMain.handle("db:setSetting", (_event, key: unknown, value: unknown) => {
+    secureHandle("db:setSetting", (_event, key: unknown, value: unknown) => {
       if (!isValidNonEmptyString(key) || typeof value !== "string" || value.length > MAX_IPC_STRING_LENGTH * 4) {
         return false;
       }
@@ -172,11 +202,11 @@ if (!gotSingleInstanceLock) {
       return setSetting(key, value);
     });
 
-    ipcMain.handle("license:getMachineId", () => getMachineIdInfo());
+    secureHandle("license:getMachineId", () => getMachineIdInfo());
 
-    ipcMain.handle("license:getStatus", () => loadStartupLicenseStatus());
+    secureHandle("license:getStatus", () => loadStartupLicenseStatus());
 
-    ipcMain.handle("license:import", (_event, filePath: unknown) => {
+    secureHandle("license:import", (_event, filePath: unknown) => {
       if (!isValidNonEmptyString(filePath)) return { valid: false, error: "UNREADABLE_FILE" };
       return importLicenseFile(filePath);
     });
@@ -184,7 +214,7 @@ if (!gotSingleInstanceLock) {
     // Native file picker restricted to license files, run entirely in the
     // main process — the renderer only ever receives back a chosen path (or
     // null), never raw filesystem access.
-    ipcMain.handle("license:selectFile", async () => {
+    secureHandle("license:selectFile", async () => {
       const win = BrowserWindow.getFocusedWindow();
       const options: Electron.OpenDialogOptions = {
         title: "Select License File",
@@ -201,14 +231,17 @@ if (!gotSingleInstanceLock) {
     });
 
     // Online terminal (Sprint 7, additive). Secrets stay in this process; see online/terminal.ts.
-    ipcMain.handle("terminal:getStatus", () => getTerminalStatus());
-    ipcMain.handle("terminal:setBackendUrl", (_event, url: unknown) => setBackendUrl(url));
-    ipcMain.handle("terminal:activate", (_event, code: unknown) => activateTerminal(code));
-    ipcMain.handle("terminal:getToken", (_event, force: unknown) => getAccessToken(force === true));
-    ipcMain.handle("terminal:deactivate", () => deactivateLocally());
-    ipcMain.handle("terminal:request", (_event, op: unknown, args: unknown) => terminalRequest(op, args));
+    secureHandle("terminal:getStatus", () => getTerminalStatus());
+    secureHandle("terminal:setBackendUrl", (_event, url: unknown) => setBackendUrl(url));
+    secureHandle("terminal:activate", (_event, code: unknown) => activateTerminal(code));
+    secureHandle("terminal:getToken", (_event, force: unknown) => getAccessToken(force === true));
+    secureHandle("terminal:deactivate", () => deactivateLocally());
+    secureHandle("terminal:request", (_event, op: unknown, args: unknown) => terminalRequest(op, args));
+    // Sprint 9B: license-based first activation + renewal pickup (no file paths cross IPC).
+    secureHandle("terminal:activateWithLicense", () => activateWithLicense());
+    secureHandle("terminal:syncLicense", () => syncLicense());
     // Operator Dashboard (Sprint 9A): opens the server dashboard in an isolated in-app window.
-    ipcMain.handle("dashboard:open", (event) => openOperatorDashboard(BrowserWindow.fromWebContents(event.sender), isDev));
+    secureHandle("dashboard:open", (event) => openOperatorDashboard(BrowserWindow.fromWebContents(event.sender), isDev));
   }
 
   app.whenReady().then(() => {
@@ -229,9 +262,20 @@ if (!gotSingleInstanceLock) {
       Menu.setApplicationMenu(null);
     }
 
+    // Sprint 11: game session grants no device permissions except writing the clipboard (Copy Machine ID).
+    const ALLOWED_PERMISSIONS = new Set(["clipboard-sanitized-write"]);
+    session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(ALLOWED_PERMISSIONS.has(permission)));
+    session.defaultSession.setPermissionCheckHandler((_wc, permission) => ALLOWED_PERMISSIONS.has(permission));
+
     initDatabase();
     registerIpcHandlers();
     createWindow();
+    // Activated online terminals: identity migration, clock recovery and renewal pickup
+    // (7 days before expiry). Windows are told to re-read their license state on change.
+    const stopLicenseWatcher = startLicenseWatcher(() => {
+      for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send("license:changed");
+    });
+    app.on("before-quit", stopLicenseWatcher);
 
     app.on("activate", () => {
       if (BrowserWindow.getAllWindows().length === 0) {
@@ -245,7 +289,12 @@ if (!gotSingleInstanceLock) {
     // app's web contents hand off navigation to an external browser via
     // shell.openExternal-style flows it didn't explicitly request.
     contents.setWindowOpenHandler(() => ({ action: "deny" }));
+    // No <webview> anywhere in this app.
+    contents.on("will-attach-webview", (event) => event.preventDefault());
   });
+
+  process.on("uncaughtException", (err) => console.error("[main] uncaught exception:", err.message));
+  process.on("unhandledRejection", (reason) => console.error("[main] unhandled rejection:", reason instanceof Error ? reason.message : reason));
 
   app.on("before-quit", () => {
     closeDatabase();

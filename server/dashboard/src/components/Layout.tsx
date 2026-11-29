@@ -15,6 +15,7 @@ export const NAV: NavItem[] = [
   { path: "/machines", label: "Machines", roles: ["OPERATOR", "ADMIN"] },
   { path: "/players", label: "Players", roles: ["OPERATOR", "ADMIN"] },
   { path: "/reports", label: "Reports", roles: ["OPERATOR", "ADMIN"] },
+  { path: "/licenses", label: "Licenses", roles: ["OPERATOR", "ADMIN"] },
   { path: "/rules", label: "Game rules", roles: ["OPERATOR", "ADMIN"] },
   { path: "/operators", label: "Operators & staff", roles: ["ADMIN"] },
   { path: "/config", label: "Configuration", roles: ["ADMIN"] },

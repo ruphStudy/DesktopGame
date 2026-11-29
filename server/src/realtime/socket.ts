@@ -34,6 +34,7 @@ import { getActiveConfig } from "../config/service.js";
 import type { Pool } from "../db/pool.js";
 import { ApiError } from "../http/errors.js";
 import { expireIdleSessions, getWallet, resolvePlayerSession, type PlayerSession } from "../players/service.js";
+import { machineLicenseState } from "../licensing/service.js";
 import type { RealtimeHub } from "./hub.js";
 
 const LAST_SEEN_FLUSH_MS = 30_000;
@@ -53,6 +54,8 @@ export interface RealtimeDeps {
   pool: Pool;
   tokens: TerminalTokens;
   playerIdleMinutes: number;
+  /** Sprint 11: periodically drop connected terminals whose license expired or was revoked. */
+  enforceLicense?: boolean;
   log: { info: (o: object, m?: string) => void; warn: (o: object, m?: string) => void; error: (o: object, m?: string) => void };
 }
 
@@ -112,7 +115,7 @@ export async function attachSocketServer(httpServer: HttpServer, deps: RealtimeD
     disconnectMachine(machineId, reason) {
       const s = machineSockets.get(machineId);
       if (!s) return;
-      if (reason === "TERMINAL_DISABLED") s.emit(S2C.terminalDisabled, { reason });
+      if (reason === "TERMINAL_DISABLED" || reason === "LICENSE_INVALID") s.emit(S2C.terminalDisabled, { reason });
       else s.emit(S2C.authExpired, { reason });
       s.disconnect(true);
     },
@@ -308,6 +311,23 @@ export async function attachSocketServer(httpServer: HttpServer, deps: RealtimeD
   });
 
   // ---------- Timers ----------
+  // License expiry/revocation for already-connected terminals (REST and new sockets check on every call).
+  const licenseTimer = setInterval(async () => {
+    if (!deps.enforceLicense || machineSockets.size === 0) return;
+    try {
+      for (const machineId of [...machineSockets.keys()]) {
+        const state = await machineLicenseState(pool, machineId);
+        if (!state.valid) {
+          log.warn({ machineId, reason: state.reason }, "terminal license no longer valid; disconnecting");
+          hub.disconnectMachine(machineId, "LICENSE_INVALID");
+        }
+      }
+    } catch (err) {
+      log.warn({ err: (err as Error).message }, "license sweep failed");
+    }
+  }, 60_000);
+  licenseTimer.unref();
+
   const lastSeenTimer = setInterval(() => {
     const now = Date.now();
     const alive: string[] = [];
@@ -398,6 +418,7 @@ export async function attachSocketServer(httpServer: HttpServer, deps: RealtimeD
     roundListener,
     close: async () => {
       clearInterval(lastSeenTimer);
+      clearInterval(licenseTimer);
       clearInterval(idleTimer);
       clearInterval(dashTimer);
       // Drop sockets but leave the HTTP server to Fastify's own close().

@@ -45,8 +45,22 @@ async function main(): Promise<void> {
   };
   process.on("SIGINT", () => void shutdown("SIGINT"));
   process.on("SIGTERM", () => void shutdown("SIGTERM"));
+  // Sprint 11: never keep running in an unknown state; the process manager restarts us and the
+  // scheduler resumes from persisted round state (a RESOLVING round re-settles with the same seed).
+  process.on("unhandledRejection", (reason) => {
+    app.log.error({ err: reason instanceof Error ? reason.message : String(reason) }, "unhandled rejection");
+    void shutdown("unhandledRejection");
+  });
+  process.on("uncaughtException", (err) => {
+    app.log.fatal({ err: err.message }, "uncaught exception");
+    void shutdown("uncaughtException");
+  });
 
   await app.listen({ host: env.HOST, port: env.PORT });
+  app.log.info(
+    { env: env.APP_ENV, node: process.version, licenseEnforcement: env.LICENSE_ENFORCEMENT ?? "required", signing: !!env.LICENSE_PRIVATE_KEY_PATH, trustProxy: env.TRUST_PROXY ?? "false" },
+    "game zone backend started",
+  );
   await scheduler.start();
 }
 

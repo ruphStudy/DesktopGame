@@ -18,6 +18,12 @@ contextBridge.exposeInMainWorld("api", {
     getStatus: () => ipcRenderer.invoke("license:getStatus"),
     selectFile: () => ipcRenderer.invoke("license:selectFile"),
     import: (filePath: string) => ipcRenderer.invoke("license:import", filePath),
+    /** Fires when the main process installed a renewed license or corrected the trusted clock. */
+    onChanged: (cb: () => void) => {
+      const listener = () => cb();
+      ipcRenderer.on("license:changed", listener);
+      return () => ipcRenderer.removeListener("license:changed", listener);
+    },
   },
   // Online terminal (Sprint 7): tokens and whitelisted calls only; the terminal secret never reaches the renderer.
   terminal: {
@@ -27,6 +33,8 @@ contextBridge.exposeInMainWorld("api", {
     getToken: (force?: boolean) => ipcRenderer.invoke("terminal:getToken", force === true),
     deactivate: () => ipcRenderer.invoke("terminal:deactivate"),
     request: (op: string, args?: unknown) => ipcRenderer.invoke("terminal:request", op, args),
+    activateWithLicense: () => ipcRenderer.invoke("terminal:activateWithLicense"),
+    syncLicense: () => ipcRenderer.invoke("terminal:syncLicense"),
   },
   // Operator Dashboard window (Sprint 9A).
   dashboard: {

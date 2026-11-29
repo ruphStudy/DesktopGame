@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
 import { HashRouter, Routes, Route } from "react-router-dom";
 import { isOnlineMode } from "../online/mode";
+import { UI_PREVIEW } from "../online/preview";
 import Splash from "../pages/Splash/Splash";
 import Login from "../pages/Login/Login";
 import Home from "../pages/Home/Home";
@@ -18,8 +19,19 @@ const ONLINE = isOnlineMode();
 const OnlineSpinner = lazy(() => import("../pages/Spinner/online/OnlineSpinner"));
 const OnlineSettings = lazy(() => import("../pages/Settings/OnlineSettings"));
 const online = (node: JSX.Element) => <Suspense fallback={null}>{node}</Suspense>;
+// Dev-only UI preview (see src/online/preview.ts): constant-false in builds, so this import is dropped.
+const PreviewSpinner = UI_PREVIEW ? lazy(() => import("../pages/Spinner/online/preview/PreviewSpinner")) : null;
 
 function AppRouter() {
+  if (PreviewSpinner) {
+    return (
+      <HashRouter>
+        <Routes>
+          <Route path="*" element={online(<PreviewSpinner />)} />
+        </Routes>
+      </HashRouter>
+    );
+  }
   return (
     <LicenseProvider>
       <HashRouter>

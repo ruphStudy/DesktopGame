@@ -11,6 +11,9 @@
 //     --games SPINNER,HORSE_RACING,LUCKY_CARD \
 //     --validFrom 2026-08-26 --months 1
 //
+// Options: --graceDays N (0-30, default 0, signed; v2 only)
+//          --format 1  (legacy unsigned-validFrom format for desktop builds older than v2)
+//
 // Usage (custom expiry / renewal):
 //   node generate.js --customerId CUST001 --machineId A92F71CD82AB \
 //     --games SPINNER --validFrom 2026-08-26 --expiresAt 2026-12-31
@@ -121,6 +124,12 @@ function main() {
 
   if (expiresAtMs <= validFromMs) fail("Expiry date must be after the valid-from date.");
 
+  const formatVersion = args.format === undefined ? 2 : Number(args.format);
+  if (formatVersion !== 1 && formatVersion !== 2) fail("--format must be 1 or 2.");
+  const graceDays = args.graceDays === undefined ? 0 : Number(args.graceDays);
+  if (!Number.isInteger(graceDays) || graceDays < 0 || graceDays > 30) fail("--graceDays must be a whole number from 0 to 30.");
+  if (formatVersion === 1 && graceDays > 0) fail("--graceDays needs --format 2.");
+
   const privateKeyPem = fs.readFileSync(PRIVATE_KEY_PATH, "utf-8");
 
   const nowIso = new Date().toISOString();
@@ -135,6 +144,7 @@ function main() {
     expiresAt: expiresAtIso,
     plan,
     games,
+    ...(formatVersion === 2 ? { formatVersion: 2, validFrom: new Date(validFromMs).toISOString(), graceDays } : {}),
   };
 
   const signer = crypto.createSign("RSA-SHA256");
@@ -154,6 +164,7 @@ function main() {
     expiresAt: expiresAtIso,
     plan,
     games,
+    ...(formatVersion === 2 ? { formatVersion: 2, graceDays } : {}),
     signature,
   };
 

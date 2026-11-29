@@ -50,6 +50,16 @@ function OnlineSettings() {
     await refresh();
   };
 
+  const checkLicense = async () => {
+    if (!terminal?.syncLicense) return;
+    const r = await terminal.syncLicense();
+    setMessage(
+      !r.ok
+        ? r.code === "NOT_ACTIVATED" ? "Activate the terminal first." : r.code === "NETWORK_ERROR" ? "Cannot reach the game server." : `License check failed (${r.code}).`
+        : `${r.updated ? "Renewed license installed (applies on next start). " : ""}Server license: ${r.serverState.valid ? "valid" : `not valid (${String(r.serverState.reason ?? "").toLowerCase().replace(/_/g, " ")})`}.`,
+    );
+  };
+
   const toggleSound = () => {
     setSound(!sound);
     void saveSetting(ONLINE_SETTING_KEYS.soundEnabled, String(!sound));
@@ -80,6 +90,7 @@ function OnlineSettings() {
             <div className="online-actions">
               <NeonButton color="blue" onClick={() => void saveUrl()}>Save address</NeonButton>
               {status?.activated && <NeonButton color="purple" onClick={() => void deactivate()}>Remove activation</NeonButton>}
+              {status?.activated && terminal.syncLicense && <NeonButton color="gold" onClick={() => void checkLicense()}>Check license</NeonButton>}
               <NeonButton color={sound ? "gold" : "purple"} onClick={toggleSound}>Sound: {sound ? "On" : "Off"}</NeonButton>
             </div>
             {message && <p className="online-hint">{message}</p>}

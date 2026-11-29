@@ -154,6 +154,7 @@ function RegisterMachine({ operators, onClose, onDone }: { operators: OperatorRo
 function MachineDetail({ user, machine, loading, error, onChanged, operators }: { user: User; machine: Row | null; loading: boolean; error: string | null; onChanged: () => void; operators: OperatorRow[] }) {
   const [renaming, setRenaming] = useState(false);
   const [reassigning, setReassigning] = useState<string | null>(null);
+  const [rebinding, setRebinding] = useState(false);
   const [name, setName] = useState("");
   const [code, setCode] = useState<{ activationCode: string; expiresAt: string } | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
@@ -197,6 +198,9 @@ function MachineDetail({ user, machine, loading, error, onChanged, operators }: 
               <>
                 <Button variant="ghost" onClick={() => setReassigning(machine.operatorId)}>
                   Reassign
+                </Button>
+                <Button variant="danger" onClick={() => setRebinding(true)}>
+                  Rebind machine
                 </Button>
                 {machine.status !== "DISABLED" && (
                   <Button
@@ -289,7 +293,19 @@ function MachineDetail({ user, machine, loading, error, onChanged, operators }: 
           )}
         </AsyncBlock>
       </Card>
+      {user.role === "ADMIN" && <IdentityHistory machineId={machine.id} identityVersion={machine.identityVersion} key={`${machine.id}-${machine.machineCode}`} />}
       {user.role === "OPERATOR" && <p className="note">Registering, revoking or reassigning machines is done by the administrator.</p>}
+      {rebinding && (
+        <RebindMachine
+          machine={machine}
+          onClose={() => setRebinding(false)}
+          onDone={(m) => {
+            setRebinding(false);
+            setMsg(m);
+            onChanged();
+          }}
+        />
+      )}
       {reassigning !== null && (
         <Modal
           title="Reassign machine"
@@ -334,5 +350,119 @@ function MachineDetail({ user, machine, loading, error, onChanged, operators }: 
         </Modal>
       )}
     </>
+  );
+}
+
+interface IdentityChange {
+  id: string;
+  kind: "MIGRATION" | "REBIND";
+  oldMachineCode: string;
+  newMachineCode: string;
+  reason: string;
+  revokedLicenseIds: string[];
+  replacementLicenseIds: string[];
+  actorType: string;
+  createdAt: string;
+}
+
+function IdentityHistory({ machineId, identityVersion }: { machineId: string; identityVersion?: number }) {
+  const q = useApi(async () => api<{ changes: IdentityChange[] }>("GET", `/machines/${machineId}/identity-history`), [machineId]);
+  return (
+    <Card
+      title="Machine identity"
+      actions={<Badge tone={identityVersion === 2 ? "good" : "warn"}>{identityVersion === 2 ? "Stable machine ID" : "Legacy fingerprint"}</Badge>}
+    >
+      <AsyncBlock q={q} empty={(d) => !d || d.changes.length === 0}>
+        {(d) => (
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>When</th>
+                  <th>Change</th>
+                  <th>Old ID</th>
+                  <th>New ID</th>
+                  <th>Reason</th>
+                  <th>By</th>
+                  <th className="num">Licenses replaced</th>
+                </tr>
+              </thead>
+              <tbody>
+                {d!.changes.map((c) => (
+                  <tr key={c.id}>
+                    <td>{new Date(c.createdAt).toLocaleString()}</td>
+                    <td>{c.kind === "REBIND" ? "Admin rebind" : "Auto-migration"}</td>
+                    <td className="mono">{machineIdDisplay(c.oldMachineCode)}</td>
+                    <td className="mono">{machineIdDisplay(c.newMachineCode)}</td>
+                    <td>{c.reason}</td>
+                    <td>{c.actorType}</td>
+                    <td className="num">{c.replacementLicenseIds.length} / {c.revokedLicenseIds.length} revoked</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </AsyncBlock>
+    </Card>
+  );
+}
+
+function RebindMachine({ machine, onClose, onDone }: { machine: Machine; onClose: () => void; onDone: (msg: string) => void }) {
+  const [f, setF] = useState({ newMachineCode: "", reason: "", confirmName: "" });
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const code = f.newMachineCode.toUpperCase().replace(/[^A-F0-9]/g, "");
+  const valid = code.length === 12 && code !== machine.machineCode && f.reason.trim().length >= 5 && f.confirmName === machine.name;
+  return (
+    <Modal
+      title="Rebind machine"
+      onClose={onClose}
+      footer={
+        <Button
+          variant="danger"
+          disabled={!valid || busy}
+          onClick={async () => {
+            setBusy(true);
+            setErr(null);
+            try {
+              const r = await api<{ newMachineCode: string; replacementLicenseIds: string[]; revokedLicenseIds: string[] }>("POST", `/machines/${machine.id}/rebind`, {
+                newMachineCode: code,
+                reason: f.reason.trim(),
+                confirmName: f.confirmName,
+              });
+              onDone(
+                `Rebound to ${machineIdDisplay(r.newMachineCode)}. ${r.revokedLicenseIds.length} license(s) revoked, ${r.replacementLicenseIds.length} replacement(s) issued for the remaining period. Download the new license from Licenses and issue an activation code.`,
+              );
+            } catch (e) {
+              setErr(errorText(e));
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          {busy ? "Rebinding…" : "Rebind machine"}
+        </Button>
+      }
+    >
+      <p className="muted">
+        Use when this terminal's Windows was reinstalled or the PC was replaced. The machine account, its history and its operator stay the same. This
+        immediately revokes the current license(s) and terminal credentials, issues replacement license(s) bound to the new ID for the remaining period
+        only, logs out players, and sets the machine to Pending until it is activated again.
+      </p>
+      <Field label="Current machine ID">
+        <input value={machineIdDisplay(machine.machineCode)} disabled />
+      </Field>
+      <Field label="New machine ID" hint="Shown on the terminal's activation screen (XXXX-XXXX-XXXX)">
+        <input value={f.newMachineCode} onChange={(e) => setF({ ...f, newMachineCode: e.target.value })} autoFocus />
+      </Field>
+      <Field label="Reason (recorded in the audit log)">
+        <input value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} maxLength={300} placeholder="e.g. Windows reinstalled after disk failure" />
+      </Field>
+      <Field label={`Type the machine name "${machine.name}" to confirm`}>
+        <input value={f.confirmName} onChange={(e) => setF({ ...f, confirmName: e.target.value })} maxLength={120} />
+      </Field>
+      {err && <div className="state state--error">{err}</div>}
+    </Modal>
   );
 }

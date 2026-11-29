@@ -10,7 +10,10 @@
     "build": "tsc -p tsconfig.json && vite build && tsc -p electron/tsconfig.json",
     "build:win": "npm run build && electron-builder --win --x64",
     "release:win": "npm run build && electron-builder --win --x64 --publish=never",
-    "start": "electron dist-electron/main.js"
+    "start": "electron dist-electron/main.js",
+    "build:online": "cross-env VITE_GAME_MODE=online npm run build",
+    "build:win:online": "npm run build:online && electron-builder --win --x64 -c.directories.output=release/online --publish=never",
+    "release:win:online": "npm run build:win:online"
   },
   "devDependencies": {
     "@types/node": "^20.14.15",
@@ -44,7 +47,20 @@
       "!**/*.license",
       "!**/private-key.pem",
       "!**/*.private.pem",
-      "!**/keys/**/*"
+      "!**/keys/**/*",
+      "!**/*.map",
+      "!server/**/*",
+      "!shared/**/*",
+      "!docs/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "src/assets/online-spinner/fonts",
+        "to": "licenses/fonts",
+        "filter": [
+          "OFL-*.txt"
+        ]
+      }
     ],
     "directories": {
       "output": "release"
@@ -57,7 +73,8 @@
             "x64"
           ]
         }
-      ]
+      ],
+      "requestedExecutionLevel": "asInvoker"
     },
     "nsis": {
       "oneClick": false,
@@ -66,7 +83,12 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "Game Zone",
-      "artifactName": "GameZone-Setup-${version}.exe"
-    }
+      "artifactName": "GameZone-Setup-${version}.exe",
+      "deleteAppDataOnUninstall": false
+    },
+    "publish": null
+  },
+  "engines": {
+    "node": ">=22.12.0 <23"
   }
 }

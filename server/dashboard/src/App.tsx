@@ -14,6 +14,7 @@ import Config from "./pages/Config";
 import Rounds from "./pages/Rounds";
 import Audit from "./pages/Audit";
 import System from "./pages/System";
+import Licenses from "./pages/Licenses";
 import { Button, Card } from "./components/ui";
 import { DESKTOP_EMBED, backToHome } from "./embed";
 
@@ -86,6 +87,9 @@ export default function App() {
       break;
     case "rules":
       page = <Rules />;
+      break;
+    case "licenses":
+      page = <Licenses user={user} />;
       break;
     case "operators":
     case "config":

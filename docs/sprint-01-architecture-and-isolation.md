@@ -65,6 +65,8 @@ Regression guard: Horse Race and Lucky Card build and behave identically; their 
 
 ## 4. Target architecture
 
+> **Final (Sprint 11):** one Fastify backend (Node 22 LTS) + one PostgreSQL database + one web admin portal (`/dashboard/`) + one Electron app (embedded operator dashboard), behind a TLS reverse proxy. Deployment, security, backup and packaging: `docs/production-deployment.md`; QA: `docs/qa-checklist.md`.
+
 ### 4.1 Round lifecycle (one global round)
 `OPEN` (bets, countdown) → `LOCKED` (bets closed) → `RESOLVING` (server picks result) → `SPINNING` (broadcast `winningNumber`, `spinStartAt`, `spinDurationMs`) → `SETTLED` (payouts, ledger) → next `OPEN`.
 Clients never generate results; they animate to the server number using a server-time offset. Disconnected terminals show an overlay, betting is disabled, and state resyncs on reconnect.
@@ -94,6 +96,9 @@ A machine is in warm-up until it has **`warmup.rounds` settled rounds with bets*
 `result_rules` (versioned): plain-language explanation of 4.2–4.4, active config values, and effective date. It is shown in the terminal (Spinner rules panel) and on both dashboards. The rule version is stored on each round.
 
 ### 4.6 Terminal identity
+
+> **Sprint 9B (unified licensing):** the separate GameLicence service (Express + MongoDB + Razorpay) is folded into this backend. Licenses live in PostgreSQL (`licenses`, migration 005), are issued, renewed, revoked and downloaded from the admin portal, and are enforced on every terminal request (machine binding, operator, expiry, revocation). The installed license also handles first-time terminal activation. The `.license` format and signature are unchanged. Final shape: one Fastify backend, one PostgreSQL database, one admin web portal, one Electron app with the embedded Operator Dashboard. See `docs/sprint-09b-license-integration.md`.
+
 The online layer sits on top of the existing offline license. The license gate stays as is. Each machine is registered on the server by its existing machine ID and gets a server-issued terminal key, used for Socket.IO auth.
 
 ### 4.7 Server-owned config (`payout_config`, versioned)
@@ -110,6 +115,8 @@ Multiplier 9, target 70%, bands 65–75 / 60–80, warm-up 300 rounds (configura
 - Served by Fastify as a separate web admin surface (not the game; the game stays in Electron).
 
 ### 4.10 Simulation
+
+> **Sprint 10:** implemented as `server/src/sim/` + `npm run sim:*`. Instead of a pure engine loop, it runs the **production** bid service, result engine and settlement against an isolated simulation database with a simulated clock (account days follow simulated time). Isolation is a separate guarded database (not per-run schemas). See `docs/sprint-10-simulation.md`.
 - Result engine is a pure module (`server/src/engine/`) with no I/O, so it runs headless at accelerated time.
 - Runner: 30 simulated days × N machines (default 20) × multiple seeds (default 5), synthetic bet profiles per machine.
 - Isolated data: each run writes to its own schema `sim_<runId>`, never the live schema.

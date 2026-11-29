@@ -1,6 +1,7 @@
 import { SignJWT, jwtVerify, errors as joseErrors } from "jose";
 import type { Pool } from "../db/pool.js";
 import { ApiError, Errors } from "../http/errors.js";
+import { licenseInvalid, machineLicenseState } from "../licensing/service.js";
 
 export const TERMINAL_TOKEN_TTL_SECONDS = 15 * 60;
 /** Clients should renew after this many seconds (2/3 of TTL). */
@@ -25,7 +26,8 @@ export interface TerminalPrincipal {
 export class TerminalTokens {
   private readonly key: Uint8Array;
 
-  constructor(secret: string) {
+  /** enforceLicense (Sprint 9B): every authenticated terminal call also requires a valid machine license. */
+  constructor(secret: string, private readonly enforceLicense = false) {
     this.key = new TextEncoder().encode(secret);
   }
 
@@ -61,7 +63,7 @@ export class TerminalTokens {
   }
 
   /** Verifies the token AND that the machine is ACTIVE with the same credential version (revocation check). */
-  async authenticate(pool: Pool, token: string): Promise<TerminalPrincipal> {
+  async authenticate(pool: Pool, token: string, opts: { skipLicense?: boolean } = {}): Promise<TerminalPrincipal> {
     const claims = await this.verify(token);
     const { rows } = await pool.query(
       "SELECT id, operator_id, name, status, secret_version FROM machines WHERE id = $1",
@@ -70,6 +72,10 @@ export class TerminalTokens {
     const m = rows[0];
     if (!m || m.secret_version !== claims.secretVersion) throw Errors.notAuthenticated();
     if (m.status !== "ACTIVE") throw new ApiError(403, "TERMINAL_DISABLED");
+    if (this.enforceLicense && !opts.skipLicense) {
+      const lic = await machineLicenseState(pool, m.id);
+      if (!lic.valid) throw licenseInvalid(lic.reason);
+    }
     return { machineId: m.id, operatorId: m.operator_id, name: m.name, expiresAt: claims.expiresAt };
   }
 }

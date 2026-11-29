@@ -40,6 +40,11 @@ export const ERROR_TEXT: Record<string, string> = {
   NOT_FOUND: "Not found (or not assigned to you).",
   PLAYER_EXISTS: "That player code is already in use.",
   VALIDATION_FAILED: "Please check the highlighted values.",
+  LICENSE_SIGNING_UNAVAILABLE: "License signing key is not configured on the server.",
+  MACHINE_OWNED_BY_OTHER_OPERATOR: "That machine is registered to a different operator.",
+  LICENSE_ALREADY_REVOKED: "That license is already revoked.",
+  LICENSE_UNLINKED: "Register the machine before renewing this license.",
+  OPERATOR_INACTIVE: "That operator is inactive.",
 };
 
 export function errorText(e: unknown): string {
@@ -72,6 +77,9 @@ export interface Machine {
   lastSeenAt: string | null;
   disabledAt: string | null;
   createdAt: string;
+  /** 1 = legacy hardware fingerprint, 2 = stable OS machine ID. */
+  identityVersion?: number;
+  identityMigratedAt?: string | null;
 }
 export interface Warmup {
   active: boolean;
